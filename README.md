@@ -48,8 +48,17 @@ arcbridge register com.example.editor \
 arcbridge unregister com.example.editor
 ```
 
+检查宿主机是否具备运行条件：
+
+```bash
+arcbridge doctor
+arcbridge doctor --status
+```
+
+诊断命令输出 JSON。缺少 Waydroid 或不可写目录时返回非零退出码。Wayland 会话和 `update-desktop-database` 只作为可选检查。
+
 共享目录默认是 `~/.local/share/arc-bridge/Host`。可以通过全局参数 `--shared-dir` 或环境变量 `ARCBRIDGE_SHARED_DIR` 修改。该目录需要由 Waydroid 映射到 Android 的 `Download/Host` 或等价位置。
 
-## 接下来
+## 当前阶段
 
-下一阶段会加入 Waydroid 能力探测和共享目录初始化。再下一阶段才接入定制 ROM：预置代理 IME、声明共享目录权限，并为宿主 `text-input-v3` 桥接保留独立接口。桌面侧代码不会绑定某个 Android 镜像，方便后续切换到定制 LineageOS 或其他运行时。
+当前阶段已经加入 Waydroid 能力探测和共享目录检查。接下来接入定制 ROM：预置代理 IME、声明共享目录权限，并为宿主 `text-input-v3` 桥接保留独立接口。桌面侧代码不会绑定某个 Android 镜像，方便后续切换到定制 LineageOS 或其他运行时。

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — Stage 3
+
+- Added `doctor` command with JSON diagnostics.
+- Added checks for Waydroid, Wayland, writable shared storage, and desktop application storage.
+- Added optional live Waydroid container status check.
+
 ## 0.2.0 — Stage 2
 
 - Added freedesktop `.desktop` MIME handler generation.

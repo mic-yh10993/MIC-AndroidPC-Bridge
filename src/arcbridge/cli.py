@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .core import Bridge, SharedFiles, WaydroidRuntime
 from .desktop import DesktopApp, DesktopRegistry
+from .doctor import collect, waydroid_status
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,6 +33,9 @@ def build_parser() -> argparse.ArgumentParser:
     unregister.add_argument("package")
     unregister.add_argument("--desktop-id")
     unregister.add_argument("--desktop-dir", type=Path)
+
+    doctor = sub.add_parser("doctor", help="check the host integration environment")
+    doctor.add_argument("--status", action="store_true", help="also query the Waydroid container")
     return parser
 
 
@@ -55,6 +59,14 @@ def _desktop_app(args: argparse.Namespace) -> DesktopApp:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "doctor":
+        report = collect(args.shared_dir)
+        checks = list(report.checks)
+        if args.status:
+            checks.append(waydroid_status())
+            report = type(report)(tuple(checks))
+        print(report.to_json())
+        return 0 if report.ok else 1
     if args.command == "register":
         registry = DesktopRegistry(args.desktop_dir)
         path = registry.install(_desktop_app(args))
