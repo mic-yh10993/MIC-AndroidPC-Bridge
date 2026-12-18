@@ -1,36 +1,55 @@
 # arc-bridge
 
-`arc-bridge` 是 Linux 桌面与 Android 运行时之间的编排层。第一阶段不修改 Waydroid 或 Android 镜像，先把文件打开流程做成可测试的独立模块。
+`arc-bridge` 是 Linux 桌面与 Android 运行时之间的编排层。项目先把宿主桌面集成做成可测试模块，再逐步接入 Waydroid 定制镜像。
 
 ## 当前已实现
 
-- `WaydroidRuntime`：把运行时命令隔离在一个适配器中。
-- `SharedFiles`：将宿主机文件复制到 Android 可见的共享目录。
-- `Bridge.open_file()`：复制文件、生成 `file://` URI，再发送 Android `VIEW` intent。
-- CLI：支持启动包和“用指定包打开文件”。
-- mock 运行时单元测试：不需要安装 Waydroid，也不需要图形桌面。
+第一阶段实现了 `WaydroidRuntime`、共享文件复制、Android `VIEW` intent 和 CLI 文件打开流程。
 
-## 本地开发
+第二阶段增加了标准 freedesktop MIME handler。它会生成 `.desktop` 文件，让 Linux 文件管理器把指定 MIME 类型的文件交给指定 Android 包处理。
+
+## 开发和测试
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-pip install -e . pytest
-pytest -q
+pip install -e .
+PYTHONPATH=src python -m unittest discover -s tests -v
 ```
+
+测试只依赖 Python 标准库。GitHub Actions 会在 Python 3.11 和 3.12 上重复编译、测试和 CLI 检查。
 
 ## 使用
 
-```bash
-# 直接启动应用
-arcbridge launch com.example.editor
+直接启动 Android 应用：
 
-# 复制文件到共享目录，并请求 Android 应用打开它
+```bash
+arcbridge launch com.example.editor
+```
+
+复制文件到共享目录，并请求 Android 应用打开它：
+
+```bash
 arcbridge open com.example.editor ~/文档/报告.txt
 ```
 
-共享目录默认是 `~/.local/share/arc-bridge/Host`。可以通过 `--shared-dir` 或 `ARCBRIDGE_SHARED_DIR` 修改。当前目录需要由 Waydroid 映射到 Android 的 `Download/Host` 或等价位置。
+注册 MIME handler：
 
-## 阶段边界
+```bash
+arcbridge register com.example.editor \
+  --name "Android Editor" \
+  --mime text/plain \
+  --mime text/markdown
+```
 
-这一阶段只负责“文件到达 + 应用唤起”。它还没有声称实现真实跨窗口拖放、宿主输入法直通或任意 Android 应用的兼容性。后续阶段会分别加入 `.desktop` MIME 注册、拖放接收器，以及运行时能力探测。
+默认文件会写入 `~/.local/share/applications/arcbridge-com.example.editor.desktop`。注销时使用：
+
+```bash
+arcbridge unregister com.example.editor
+```
+
+共享目录默认是 `~/.local/share/arc-bridge/Host`。可以通过全局参数 `--shared-dir` 或环境变量 `ARCBRIDGE_SHARED_DIR` 修改。该目录需要由 Waydroid 映射到 Android 的 `Download/Host` 或等价位置。
+
+## 接下来
+
+下一阶段会加入 Waydroid 能力探测和共享目录初始化。再下一阶段才接入定制 ROM：预置代理 IME、声明共享目录权限，并为宿主 `text-input-v3` 桥接保留独立接口。桌面侧代码不会绑定某个 Android 镜像，方便后续切换到定制 LineageOS 或其他运行时。

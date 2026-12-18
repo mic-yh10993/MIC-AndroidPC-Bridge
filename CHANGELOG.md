@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — Stage 2
+
+- Added freedesktop `.desktop` MIME handler generation.
+- Added `register` and `unregister` CLI commands.
+- Added validation for Android package names and MIME types.
+- Added tests for safe Exec values, installation, removal, and invalid input.
+
 ## 0.1.0 — Stage 1
 
 - Added a runtime adapter interface with a Waydroid implementation.

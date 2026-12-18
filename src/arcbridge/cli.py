@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from .core import Bridge, SharedFiles, WaydroidRuntime
+from .desktop import DesktopApp, DesktopRegistry
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,11 +24,51 @@ def build_parser() -> argparse.ArgumentParser:
     open_file = sub.add_parser("open", help="copy a host file and ask an Android app to open it")
     open_file.add_argument("package")
     open_file.add_argument("file", type=Path)
+
+    register = sub.add_parser("register", help="register an Android package for MIME types")
+    _add_desktop_options(register)
+
+    unregister = sub.add_parser("unregister", help="remove a previously registered MIME handler")
+    unregister.add_argument("package")
+    unregister.add_argument("--desktop-id")
+    unregister.add_argument("--desktop-dir", type=Path)
     return parser
+
+
+def _add_desktop_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("package")
+    parser.add_argument("--mime", action="append", required=True, dest="mime_types")
+    parser.add_argument("--name")
+    parser.add_argument("--desktop-id")
+    parser.add_argument("--desktop-dir", type=Path)
+
+
+def _desktop_app(args: argparse.Namespace) -> DesktopApp:
+    return DesktopApp(
+        package=args.package,
+        mime_types=tuple(args.mime_types),
+        name=args.name,
+        desktop_id=args.desktop_id,
+        shared_dir=args.shared_dir,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "register":
+        registry = DesktopRegistry(args.desktop_dir)
+        path = registry.install(_desktop_app(args))
+        registry.refresh()
+        print(path)
+        return 0
+    if args.command == "unregister":
+        app = DesktopApp(args.package, ("application/octet-stream",), desktop_id=args.desktop_id)
+        registry = DesktopRegistry(args.desktop_dir)
+        removed = registry.uninstall(app)
+        registry.refresh()
+        print("removed" if removed else "not found")
+        return 0
+
     bridge = Bridge(WaydroidRuntime(), SharedFiles(args.shared_dir))
     if args.command == "launch":
         bridge.launch(args.package)
