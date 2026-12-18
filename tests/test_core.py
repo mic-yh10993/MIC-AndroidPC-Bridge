@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
+from unittest.mock import patch
 
 from arcbridge.core import Bridge, SharedFiles
 
@@ -15,6 +16,28 @@ class FakeRuntime:
 
 
 class BridgeTests(unittest.TestCase):
+    @patch("arcbridge.core.subprocess.run")
+    def test_waydroid_open_targets_package_with_p_flag(self, run):
+        from arcbridge.core import WaydroidRuntime
+
+        WaydroidRuntime().launch("com.example.editor", "file:///tmp/report.txt")
+
+        run.assert_called_once_with(
+            [
+                "waydroid",
+                "shell",
+                "am",
+                "start",
+                "-a",
+                "android.intent.action.VIEW",
+                "-d",
+                "file:///tmp/report.txt",
+                "-p",
+                "com.example.editor",
+            ],
+            check=True,
+        )
+
     def test_open_file_copies_and_launches(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

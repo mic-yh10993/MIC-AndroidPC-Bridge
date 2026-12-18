@@ -4,7 +4,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol, Sequence
+from typing import Protocol
 from urllib.parse import quote
 
 
@@ -32,6 +32,7 @@ class WaydroidRuntime:
                 "android.intent.action.VIEW",
                 "-d",
                 uri,
+                "-p",
                 package,
             ]
         subprocess.run(command, check=True)
