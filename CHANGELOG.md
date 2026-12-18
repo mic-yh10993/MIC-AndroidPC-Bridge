@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — Stage 4
+
+- Added a versioned JSON-lines IME bridge protocol.
+- Added commit-text, key-event, focus, and cursor-rectangle messages.
+- Added a Unix socket client for the future Android proxy IME.
+- Added protocol validation and socket integration tests.
+
 ## 0.3.0 — Stage 3
 
 - Added `doctor` command with JSON diagnostics.
