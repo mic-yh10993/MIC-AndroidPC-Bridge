@@ -8,15 +8,18 @@ SOCKET="$TMP_DIR/runtime.sock"
 trap 'if test -n "${SERVER_PID:-}"; then kill "$SERVER_PID" 2>/dev/null || true; fi; rm -rf "$TMP_DIR"' EXIT
 
 touch "$TMP_DIR/system.img"
+mkdir -p "$TMP_DIR/components"
 plan=$($RUNTIME guest-plan \
   --backend test \
   --executable /bin/true \
   --system-image "$TMP_DIR/system.img" \
   --data-dir "$TMP_DIR/data" \
   --shared-dir "$TMP_DIR/shared" \
+  --components-dir "$TMP_DIR/components" \
   --memory-mb 2048 \
   --cpus 2)
 printf '%s\n' "$plan" | grep -q '"executable": "/bin/true"'
+printf '%s\n' "$plan" | grep -q -- '--components-dir'
 test -d "$TMP_DIR/data"
 test -d "$TMP_DIR/shared"
 

@@ -212,7 +212,7 @@ fn send_request(path: &Path, request: Request) -> std::io::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|guest-plan --backend NAME --executable PATH --system-image PATH --data-dir PATH --shared-dir PATH --memory-mb N --cpus N|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
+    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|guest-plan --backend NAME --executable PATH --system-image PATH --data-dir PATH --shared-dir PATH [--components-dir PATH] --memory-mb N --cpus N|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
     std::process::exit(2);
 }
 
@@ -244,6 +244,7 @@ fn main() -> std::io::Result<()> {
                 shared_dir: PathBuf::from(
                     value_after(&args, "--shared-dir").unwrap_or_else(|| usage()),
                 ),
+                components_dir: value_after(&args, "--components-dir").map(PathBuf::from),
                 memory_mb: value_after(&args, "--memory-mb")
                     .and_then(|value| value.parse().ok())
                     .unwrap_or_else(|| usage()),

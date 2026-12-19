@@ -10,6 +10,7 @@ pub struct GuestConfig {
     pub system_image: PathBuf,
     pub data_dir: PathBuf,
     pub shared_dir: PathBuf,
+    pub components_dir: Option<PathBuf>,
     pub memory_mb: u32,
     pub cpus: u32,
 }
@@ -31,6 +32,14 @@ impl GuestConfig {
                 self.system_image.display()
             ));
         }
+        if let Some(components_dir) = &self.components_dir {
+            if !components_dir.is_dir() {
+                return Err(format!(
+                    "guest components directory does not exist: {}",
+                    components_dir.display()
+                ));
+            }
+        }
         if self.memory_mb < 1024 {
             return Err("guest memory must be at least 1024 MiB".into());
         }
@@ -49,22 +58,29 @@ impl GuestConfig {
 
     pub fn plan(&self) -> Result<GuestLaunchPlan, String> {
         self.validate()?;
+        let mut args = vec![
+            "--backend".into(),
+            self.backend.clone(),
+            "--system-image".into(),
+            self.system_image.display().to_string(),
+            "--data-dir".into(),
+            self.data_dir.display().to_string(),
+            "--shared-dir".into(),
+            self.shared_dir.display().to_string(),
+            "--memory-mb".into(),
+            self.memory_mb.to_string(),
+            "--cpus".into(),
+            self.cpus.to_string(),
+        ];
+        if let Some(components_dir) = &self.components_dir {
+            args.extend([
+                "--components-dir".into(),
+                components_dir.display().to_string(),
+            ]);
+        }
         Ok(GuestLaunchPlan {
             executable: self.executable.clone(),
-            args: vec![
-                "--backend".into(),
-                self.backend.clone(),
-                "--system-image".into(),
-                self.system_image.display().to_string(),
-                "--data-dir".into(),
-                self.data_dir.display().to_string(),
-                "--shared-dir".into(),
-                self.shared_dir.display().to_string(),
-                "--memory-mb".into(),
-                self.memory_mb.to_string(),
-                "--cpus".into(),
-                self.cpus.to_string(),
-            ],
+            args,
         })
     }
 }
@@ -117,6 +133,7 @@ mod tests {
             system_image: image,
             data_dir: root.join("data"),
             shared_dir: root.join("shared"),
+            components_dir: None,
             memory_mb: 2048,
             cpus: 2,
         }
@@ -129,6 +146,21 @@ mod tests {
         assert_eq!(plan.executable, PathBuf::from("/bin/true"));
         assert!(plan.args.iter().any(|arg| arg.ends_with("system.img")));
         assert!(plan.args.iter().any(|arg| arg == "test-backend"));
+    }
+
+    #[test]
+    fn plan_forwards_components_directory() {
+        let root = tempdir();
+        let components = root.join("components");
+        fs::create_dir_all(&components).unwrap();
+        let mut guest = config(&root);
+        guest.components_dir = Some(components.clone());
+        let plan = guest.plan().unwrap();
+        assert!(plan.args.iter().any(|arg| arg == "--components-dir"));
+        assert!(plan
+            .args
+            .iter()
+            .any(|arg| arg == &components.display().to_string()));
     }
 
     #[test]
