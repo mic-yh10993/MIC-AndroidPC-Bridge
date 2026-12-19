@@ -15,6 +15,7 @@ enum Request {
     Launch { package: String },
     Open { package: String, uri: String },
     Configure { gapps_enabled: bool },
+    Desktop { event: desktop::DesktopEvent },
     Status,
     Stop { package: String },
 }
@@ -98,6 +99,12 @@ impl RuntimeState {
                     ),
                 }
             }
+            Request::Desktop { event } => match event.validate() {
+                Ok(()) => Response::Ok {
+                    message: "desktop event accepted".to_string(),
+                },
+                Err(message) => Response::Error { message },
+            },
             Request::Status => Response::Status {
                 apps: self.apps.values().cloned().collect(),
                 gapps_enabled: self.gapps_enabled,
@@ -311,6 +318,31 @@ mod tests {
             state.handle(Request::Open {
                 package: "com.example.ok".into(),
                 uri: "http://bad".into()
+            }),
+            Response::Error { .. }
+        ));
+    }
+
+    #[test]
+    fn desktop_events_are_accepted_only_after_validation() {
+        let mut state = RuntimeState::default();
+        assert!(matches!(
+            state.handle(Request::Desktop {
+                event: desktop::DesktopEvent::CreateSurface {
+                    id: desktop::SurfaceId(1),
+                    app_id: "com.example.editor".into(),
+                    title: "Editor".into(),
+                    width: 800,
+                    height: 600,
+                },
+            }),
+            Response::Ok { .. }
+        ));
+        assert!(matches!(
+            state.handle(Request::Desktop {
+                event: desktop::DesktopEvent::DropFiles {
+                    uris: vec!["https://invalid.example/file".into()],
+                },
             }),
             Response::Error { .. }
         ));
