@@ -1,5 +1,6 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AvdImages {
@@ -99,6 +100,24 @@ impl AvdImages {
             qemu: self.qemu_plan(executable, memory_mb, cpus)?,
         })
     }
+}
+
+pub fn spawn_qemu(plan: &QemuPlan) -> Result<Child, String> {
+    if !plan.executable.is_file() {
+        return Err(format!(
+            "QEMU executable does not exist or is not a file: {}",
+            plan.executable.display()
+        ));
+    }
+    if !Path::new("/dev/kvm").exists() {
+        return Err(
+            "KVM is unavailable: /dev/kvm is missing; refusing to claim a real Android boot".into(),
+        );
+    }
+    Command::new(&plan.executable)
+        .args(&plan.args)
+        .spawn()
+        .map_err(|error| format!("spawn QEMU/KVM guest: {error}"))
 }
 
 fn first_file(dir: &Path, names: &[&str]) -> Option<PathBuf> {
