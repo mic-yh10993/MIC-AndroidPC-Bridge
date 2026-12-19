@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 
+mod avd;
 mod desktop;
 mod guest;
 
@@ -212,7 +213,7 @@ fn send_request(path: &Path, request: Request) -> std::io::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|guest-plan --backend NAME --executable PATH --system-image PATH --data-dir PATH --shared-dir PATH [--components-dir PATH] --memory-mb N --cpus N|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
+    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|guest-plan ...|avd-plan --package-dir DIR --qemu PATH --memory-mb N --cpus N|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
     std::process::exit(2);
 }
 
@@ -254,6 +255,26 @@ fn main() -> std::io::Result<()> {
             };
             config.prepare().map_err(std::io::Error::other)?;
             let plan = config.plan().map_err(std::io::Error::other)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&plan).map_err(std::io::Error::other)?
+            );
+            Ok(())
+        }
+        "avd-plan" => {
+            let package_dir =
+                PathBuf::from(value_after(&args, "--package-dir").unwrap_or_else(|| usage()));
+            let qemu = PathBuf::from(value_after(&args, "--qemu").unwrap_or_else(|| usage()));
+            let memory_mb = value_after(&args, "--memory-mb")
+                .and_then(|value| value.parse().ok())
+                .unwrap_or_else(|| usage());
+            let cpus = value_after(&args, "--cpus")
+                .and_then(|value| value.parse().ok())
+                .unwrap_or_else(|| usage());
+            let images = avd::AvdImages::discover(&package_dir).map_err(std::io::Error::other)?;
+            let plan = images
+                .plan(qemu, memory_mb, cpus)
+                .map_err(std::io::Error::other)?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&plan).map_err(std::io::Error::other)?
