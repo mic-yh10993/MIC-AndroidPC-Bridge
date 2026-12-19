@@ -79,6 +79,16 @@ mic-androidpc-bridge doctor
 mic-androidpc-bridge doctor --status
 ```
 
+GApps 默认关闭。软件设置可以切换开关：
+
+```bash
+mic-androidpc-bridge settings gapps status
+mic-androidpc-bridge settings gapps on
+mic-androidpc-bridge settings gapps off
+```
+
+开关写入 `~/.config/MIC-AndroidPC-Bridge/settings.json`。ROM 构建默认使用最小 profile；只有设置 `MIC_ENABLE_GAPPS=1` 并提供构建者有权使用的 `vendor/mic/gapps/gapps.mk` 时，才会纳入 GApps profile。
+
 共享目录默认是 `~/.local/share/MIC-AndroidPC-Bridge/Host`。可以通过 `--shared-dir` 或 `ARCBRIDGE_SHARED_DIR` 修改。该目录由未来的自有运行时映射到 Android 文件空间。
 
 ## Android 代理 IME

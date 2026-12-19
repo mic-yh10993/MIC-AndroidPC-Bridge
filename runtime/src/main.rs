@@ -1,0 +1,270 @@
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+enum Request {
+    Launch { package: String },
+    Open { package: String, uri: String },
+    Status,
+    Stop { package: String },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum Response {
+    Ok { message: String },
+    Status { apps: Vec<AppState> },
+    Error { message: String },
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct AppState {
+    package: String,
+    launches: u64,
+    last_uri: Option<String>,
+}
+
+#[derive(Default)]
+struct RuntimeState {
+    apps: BTreeMap<String, AppState>,
+}
+
+impl RuntimeState {
+    fn handle(&mut self, request: Request) -> Response {
+        match request {
+            Request::Launch { package } => {
+                if !valid_package(&package) {
+                    return Response::Error {
+                        message: format!("invalid package: {package}"),
+                    };
+                }
+                let entry = self
+                    .apps
+                    .entry(package.clone())
+                    .or_insert_with(|| AppState {
+                        package: package.clone(),
+                        launches: 0,
+                        last_uri: None,
+                    });
+                entry.launches += 1;
+                Response::Ok {
+                    message: format!("launched {package}"),
+                }
+            }
+            Request::Open { package, uri } => {
+                if !valid_package(&package) || !uri.starts_with("file://") {
+                    return Response::Error {
+                        message: "package or file URI is invalid".to_string(),
+                    };
+                }
+                let entry = self
+                    .apps
+                    .entry(package.clone())
+                    .or_insert_with(|| AppState {
+                        package: package.clone(),
+                        launches: 0,
+                        last_uri: None,
+                    });
+                entry.launches += 1;
+                entry.last_uri = Some(uri);
+                Response::Ok {
+                    message: format!("opened in {package}"),
+                }
+            }
+            Request::Status => Response::Status {
+                apps: self.apps.values().cloned().collect(),
+            },
+            Request::Stop { package } => {
+                if self.apps.remove(&package).is_some() {
+                    Response::Ok {
+                        message: format!("stopped {package}"),
+                    }
+                } else {
+                    Response::Error {
+                        message: format!("package not running: {package}"),
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn valid_package(package: &str) -> bool {
+    !package.is_empty()
+        && package.split('.').all(|part| {
+            !part.is_empty()
+                && part.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+                && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        })
+}
+
+fn socket_path() -> PathBuf {
+    if let Ok(path) = env::var("MIC_ANDROIDPC_RUNTIME_SOCKET") {
+        return PathBuf::from(path);
+    }
+    PathBuf::from(format!("/tmp/mic-androidpc-runtime-{}.sock", libc_getuid()))
+}
+
+// Keep the crate dependency-free for uid lookup. Linux exposes this through /proc ownership;
+// a stable per-process fallback is sufficient for the development socket default.
+fn libc_getuid() -> u32 {
+    env::var("UID")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0)
+}
+
+fn serve(path: &Path) -> std::io::Result<()> {
+    if path.exists() {
+        fs::remove_file(path)?;
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let listener = UnixListener::bind(path)?;
+    let mut state = RuntimeState::default();
+    for stream in listener.incoming() {
+        match stream {
+            Ok(stream) => handle_stream(stream, &mut state),
+            Err(error) => eprintln!("runtime socket error: {error}"),
+        }
+    }
+    Ok(())
+}
+
+fn handle_stream(mut stream: UnixStream, state: &mut RuntimeState) {
+    let request = BufReader::new(match stream.try_clone() {
+        Ok(clone) => clone,
+        Err(error) => {
+            let _ = write_response(
+                &mut stream,
+                Response::Error {
+                    message: error.to_string(),
+                },
+            );
+            return;
+        }
+    });
+    for line in request.lines() {
+        let response = match line {
+            Ok(line) => match serde_json::from_str::<Request>(&line) {
+                Ok(request) => state.handle(request),
+                Err(error) => Response::Error {
+                    message: format!("invalid request: {error}"),
+                },
+            },
+            Err(error) => Response::Error {
+                message: error.to_string(),
+            },
+        };
+        if write_response(&mut stream, response).is_err() {
+            break;
+        }
+    }
+}
+
+fn write_response(stream: &mut UnixStream, response: Response) -> std::io::Result<()> {
+    serde_json::to_writer(&mut *stream, &response)?;
+    stream.write_all(b"\n")
+}
+
+fn send_request(path: &Path, request: Request) -> std::io::Result<()> {
+    let mut stream = UnixStream::connect(path)?;
+    serde_json::to_writer(&mut stream, &request)?;
+    stream.write_all(b"\n")?;
+    let mut response = String::new();
+    BufReader::new(stream).read_line(&mut response)?;
+    println!("{}", response.trim_end());
+    Ok(())
+}
+
+fn usage() -> ! {
+    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|launch --package PKG|open --package PKG --uri URI|status|stop --package PKG");
+    std::process::exit(2);
+}
+
+fn main() -> std::io::Result<()> {
+    let mut args = env::args().skip(1).collect::<Vec<_>>();
+    let mut path = socket_path();
+    if args.first().map(String::as_str) == Some("--socket") {
+        if args.len() < 2 {
+            usage();
+        }
+        path = PathBuf::from(args.remove(1));
+        args.remove(0);
+    }
+    let operation = args.first().map(String::as_str).unwrap_or_else(|| usage());
+    match operation {
+        "serve" => serve(&path),
+        "status" => send_request(&path, Request::Status),
+        "launch" | "open" | "stop" => {
+            let package = value_after(&args, "--package").unwrap_or_else(|| usage());
+            let request = match operation {
+                "launch" => Request::Launch { package },
+                "stop" => Request::Stop { package },
+                "open" => Request::Open {
+                    package,
+                    uri: value_after(&args, "--uri").unwrap_or_else(|| usage()),
+                },
+                _ => unreachable!(),
+            };
+            send_request(&path, request)
+        }
+        _ => usage(),
+    }
+}
+
+fn value_after(args: &[String], flag: &str) -> Option<String> {
+    args.windows(2)
+        .find(|pair| pair[0] == flag)
+        .map(|pair| pair[1].clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launch_and_open_are_tracked() {
+        let mut state = RuntimeState::default();
+        state.handle(Request::Launch {
+            package: "com.example.editor".into(),
+        });
+        state.handle(Request::Open {
+            package: "com.example.editor".into(),
+            uri: "file:///tmp/a.txt".into(),
+        });
+        match state.handle(Request::Status) {
+            Response::Status { apps } => {
+                assert_eq!(apps.len(), 1);
+                assert_eq!(apps[0].launches, 2);
+                assert_eq!(apps[0].last_uri.as_deref(), Some("file:///tmp/a.txt"));
+            }
+            _ => panic!("expected status"),
+        }
+    }
+
+    #[test]
+    fn invalid_package_and_uri_are_rejected() {
+        let mut state = RuntimeState::default();
+        assert!(matches!(
+            state.handle(Request::Launch {
+                package: "bad package".into()
+            }),
+            Response::Error { .. }
+        ));
+        assert!(matches!(
+            state.handle(Request::Open {
+                package: "com.example.ok".into(),
+                uri: "http://bad".into()
+            }),
+            Response::Error { .. }
+        ));
+    }
+}

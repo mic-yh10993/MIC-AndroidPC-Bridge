@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 — Runtime control plane and product profiles
+
+- Added the Rust `mic-androidpc-runtime` Unix socket control plane.
+- Added launch, open, stop, status operations and runtime state tests.
+- Added a minimal LineageOS product profile instead of taking the full app set.
+- Added optional GApps profile and `settings gapps on|off|status` software setting.
+- Added Rust formatting, test, release-build and profile validation to CI.
+
 ## 0.7.0 — MIC-AndroidPC-Bridge rename and ROM build
 
 - Renamed the repository and product to `MIC-AndroidPC-Bridge`.

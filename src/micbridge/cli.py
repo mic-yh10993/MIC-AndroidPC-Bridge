@@ -8,6 +8,7 @@ from pathlib import Path
 from .core import Bridge, MicAndroidRuntime, SharedFiles
 from .desktop import DesktopApp, DesktopRegistry
 from .doctor import collect, runtime_status
+from .settings import SettingsStore
 
 
 class _NoopRuntime:
@@ -48,6 +49,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     doctor = sub.add_parser("doctor", help="check the host integration environment")
     doctor.add_argument("--status", action="store_true", help="also query the self-owned runtime")
+
+    settings = sub.add_parser("settings", help="manage MIC-AndroidPC-Bridge software settings")
+    settings_sub = settings.add_subparsers(dest="settings_command", required=True)
+    gapps = settings_sub.add_parser("gapps", help="control optional Google Apps integration")
+    gapps.add_argument("action", choices=("on", "off", "status"))
+    gapps.add_argument("--file", type=Path, help="override settings file for testing")
     return parser
 
 
@@ -79,6 +86,17 @@ def main(argv: list[str] | None = None) -> int:
             report = type(report)(tuple(checks))
         print(report.to_json())
         return 0 if report.ok else 1
+    if args.command == "settings":
+        store = SettingsStore(args.file)
+        if args.settings_command == "gapps":
+            if args.action == "on":
+                settings = store.set_gapps(True)
+            elif args.action == "off":
+                settings = store.set_gapps(False)
+            else:
+                settings = store.load()
+            print("on" if settings.gapps_enabled else "off")
+            return 0
     if args.command == "register":
         registry = DesktopRegistry(args.desktop_dir)
         path = registry.install(_desktop_app(args))

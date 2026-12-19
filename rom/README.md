@@ -1,6 +1,6 @@
 # MIC-AndroidPC-Bridge LineageOS ROM
 
-本目录把 LineageOS x86_64 PC 设备树作为 ROM 底座，并加入 `MicAndroidIme`。底座参考 `mateusseiboth/android_device_pc_x86_64` 的公开构建流程：LineageOS 24.0、`lineage_pc_x86_64-cp2a-userdebug`、本地 manifest、设备补丁和 `systemimage` 构建。
+本目录把 LineageOS x86_64 PC 设备树作为 Android 基础，并加入 `MicAndroidIme`。不会把完整的 LineageOS 应用集合当作 MIC-AndroidPC-Bridge 的最终产品。`rom/profiles/minimal.mk` 是默认产品 profile，只保留桥接所需的系统基础和输入法模块。底座参考 `mateusseiboth/android_device_pc_x86_64` 的公开构建流程：LineageOS 24.0、`lineage_pc_x86_64-cp2a-userdebug`、本地 manifest、设备补丁和 `systemimage` 构建。
 
 ## 自动构建
 
@@ -18,6 +18,14 @@ LINEAGE_OUT_DIR=/build/lineage/out/target/product/pc_x86_64 \
 JOBS=8 \
 rom/build-lineage.sh
 ```
+
+默认使用最小 profile。启用可选 GApps 时：
+
+```bash
+MIC_ENABLE_GAPPS=1 rom/build-lineage.sh
+```
+
+启用前，构建树必须提供 `vendor/mic/gapps/gapps.mk`。仓库不存储 Google 二进制、密钥或下载器。桌面端的 `mic-androidpc-bridge settings gapps on|off` 管理软件开关；ROM 构建 profile 负责决定镜像中是否包含对应包。
 
 脚本不会下载闭源 ARM 翻译器，也不会把签名密钥提交到 Git。成功后产物位于 `artifacts/mic-androidpc-system.img`。
 

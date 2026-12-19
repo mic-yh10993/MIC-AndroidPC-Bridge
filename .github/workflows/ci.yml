@@ -32,3 +32,13 @@ jobs:
           grep -q 'commit_text' android/MicAndroidIme/src/org/mic/androidpc/ime/MicAndroidPCInputMethodService.java
       - name: Check ROM configuration
         run: rom/validate.sh
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt
+      - name: Test runtime control plane
+        run: |
+          cargo fmt --manifest-path runtime/Cargo.toml -- --check
+          cargo test --manifest-path runtime/Cargo.toml
+          cargo build --release --manifest-path runtime/Cargo.toml

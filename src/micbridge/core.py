@@ -22,14 +22,7 @@ class MicAndroidRuntime:
         if uri is None:
             command = [self.executable, "launch", "--package", package]
         else:
-            command = [
-                self.executable,
-                "open",
-                "--package",
-                package,
-                "--uri",
-                uri,
-            ]
+            command = [self.executable, "open", "--package", package, "--uri", uri]
         subprocess.run(command, check=True)
 
 

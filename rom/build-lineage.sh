@@ -6,6 +6,7 @@ SRC_DIR=${LINEAGE_SRC_DIR:-"$ROOT_DIR/.lineage-src"}
 BRANCH=${LINEAGE_BRANCH:-lineage-24.0}
 LUNCH_TARGET=${LINEAGE_LUNCH_TARGET:-lineage_pc_x86_64-cp2a-userdebug}
 OUT_DIR=${LINEAGE_OUT_DIR:-"$SRC_DIR/out/target/product/pc_x86_64"}
+MIC_ENABLE_GAPPS=${MIC_ENABLE_GAPPS:-0}
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing required command: $1" >&2; exit 2; }; }
 need repo
@@ -28,11 +29,20 @@ repo -C "$SRC_DIR" sync -c --no-tags --no-clone-bundle --force-sync
 
 mkdir -p "$SRC_DIR/device/mic/androidpc"
 cp -r "$ROOT_DIR/android/MicAndroidIme" "$SRC_DIR/device/mic/androidpc/"
+cp "$ROOT_DIR/rom/profiles/minimal.mk" "$SRC_DIR/device/mic/androidpc/minimal.mk"
+cp "$ROOT_DIR/rom/profiles/gapps.mk" "$SRC_DIR/device/mic/androidpc/gapps.mk"
 cat > "$SRC_DIR/device/mic/androidpc/product.mk" <<'EOF'
 # MIC-AndroidPC-Bridge product additions.
-PRODUCT_PACKAGES += MicAndroidIme
+$(call inherit-product, device/mic/androidpc/minimal.mk)
 $(call inherit-product-if-exists, vendor/mic/arm_translation/arm_translation.mk)
 EOF
+if [ "$MIC_ENABLE_GAPPS" = "1" ]; then
+  test -s "$SRC_DIR/vendor/mic/gapps/gapps.mk" || {
+    echo "MIC_ENABLE_GAPPS=1 requires vendor/mic/gapps/gapps.mk from the builder" >&2
+    exit 3
+  }
+  printf '%s\n' '$(call inherit-product, device/mic/androidpc/gapps.mk)' >> "$SRC_DIR/device/mic/androidpc/product.mk"
+fi
 
 source "$SRC_DIR/build/envsetup.sh"
 lunch "$LUNCH_TARGET"
