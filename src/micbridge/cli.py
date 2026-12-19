@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -95,6 +96,12 @@ def main(argv: list[str] | None = None) -> int:
                 settings = store.set_gapps(False)
             else:
                 settings = store.load()
+            try:
+                MicAndroidRuntime().configure_gapps(settings.gapps_enabled)
+            except (OSError, subprocess.CalledProcessError):
+                # The setting remains valid even when the runtime is not running.
+                # A later runtime startup reads the persisted host setting.
+                pass
             print("on" if settings.gapps_enabled else "off")
             return 0
     if args.command == "register":

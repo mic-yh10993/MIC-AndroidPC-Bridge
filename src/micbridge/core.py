@@ -25,6 +25,13 @@ class MicAndroidRuntime:
             command = [self.executable, "open", "--package", package, "--uri", uri]
         subprocess.run(command, check=True)
 
+    def configure_gapps(self, enabled: bool) -> None:
+        """Synchronize the host setting with a running self-owned runtime."""
+        subprocess.run(
+            [self.executable, "configure", "--gapps", "on" if enabled else "off"],
+            check=True,
+        )
+
 
 @dataclass(frozen=True)
 class OpenResult:

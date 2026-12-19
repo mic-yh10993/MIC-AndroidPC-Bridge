@@ -13,6 +13,7 @@ mod guest;
 enum Request {
     Launch { package: String },
     Open { package: String, uri: String },
+    Configure { gapps_enabled: bool },
     Status,
     Stop { package: String },
 }
@@ -20,9 +21,16 @@ enum Request {
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum Response {
-    Ok { message: String },
-    Status { apps: Vec<AppState> },
-    Error { message: String },
+    Ok {
+        message: String,
+    },
+    Status {
+        apps: Vec<AppState>,
+        gapps_enabled: bool,
+    },
+    Error {
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,6 +43,7 @@ struct AppState {
 #[derive(Default)]
 struct RuntimeState {
     apps: BTreeMap<String, AppState>,
+    gapps_enabled: bool,
 }
 
 impl RuntimeState {
@@ -79,8 +88,18 @@ impl RuntimeState {
                     message: format!("opened in {package}"),
                 }
             }
+            Request::Configure { gapps_enabled } => {
+                self.gapps_enabled = gapps_enabled;
+                Response::Ok {
+                    message: format!(
+                        "gapps {}",
+                        if gapps_enabled { "enabled" } else { "disabled" }
+                    ),
+                }
+            }
             Request::Status => Response::Status {
                 apps: self.apps.values().cloned().collect(),
+                gapps_enabled: self.gapps_enabled,
             },
             Request::Stop { package } => {
                 if self.apps.remove(&package).is_some() {
@@ -113,8 +132,6 @@ fn socket_path() -> PathBuf {
     PathBuf::from(format!("/tmp/mic-androidpc-runtime-{}.sock", libc_getuid()))
 }
 
-// Keep the crate dependency-free for uid lookup. Linux exposes this through /proc ownership;
-// a stable per-process fallback is sufficient for the development socket default.
 fn libc_getuid() -> u32 {
     env::var("UID")
         .ok()
@@ -187,7 +204,7 @@ fn send_request(path: &Path, request: Request) -> std::io::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|launch --package PKG|open --package PKG --uri URI|status|stop --package PKG");
+    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
     std::process::exit(2);
 }
 
@@ -205,6 +222,15 @@ fn main() -> std::io::Result<()> {
     match operation {
         "serve" => serve(&path),
         "status" => send_request(&path, Request::Status),
+        "configure" => {
+            let value = value_after(&args, "--gapps").unwrap_or_else(|| usage());
+            let gapps_enabled = match value.as_str() {
+                "on" => true,
+                "off" => false,
+                _ => usage(),
+            };
+            send_request(&path, Request::Configure { gapps_enabled })
+        }
         "launch" | "open" | "stop" => {
             let package = value_after(&args, "--package").unwrap_or_else(|| usage());
             let request = match operation {
@@ -243,13 +269,32 @@ mod tests {
             uri: "file:///tmp/a.txt".into(),
         });
         match state.handle(Request::Status) {
-            Response::Status { apps } => {
+            Response::Status {
+                apps,
+                gapps_enabled,
+            } => {
                 assert_eq!(apps.len(), 1);
                 assert_eq!(apps[0].launches, 2);
                 assert_eq!(apps[0].last_uri.as_deref(), Some("file:///tmp/a.txt"));
+                assert!(!gapps_enabled);
             }
             _ => panic!("expected status"),
         }
+    }
+
+    #[test]
+    fn configure_gapps_is_reflected_in_status() {
+        let mut state = RuntimeState::default();
+        state.handle(Request::Configure {
+            gapps_enabled: true,
+        });
+        assert!(matches!(
+            state.handle(Request::Status),
+            Response::Status {
+                gapps_enabled: true,
+                ..
+            }
+        ));
     }
 
     #[test]
