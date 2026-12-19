@@ -8,9 +8,9 @@ on:
         required: false
         default: "2"
       runner:
-        description: "GitHub runner label with at least 120 GB free disk"
+        description: "Runner label; use a larger/self-hosted runner with at least 120 GB free disk for the full build"
         required: false
-        default: "ubuntu-24.04-16-core"
+        default: "ubuntu-24.04"
 
 jobs:
   build-rom:
