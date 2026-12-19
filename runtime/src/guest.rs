@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -21,6 +21,13 @@ pub struct GuestLaunchPlan {
     pub args: Vec<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct ComponentsManifest {
+    gapps_profile: bool,
+    arm64_translation: bool,
+    arm32_houdini: bool,
+}
+
 impl GuestConfig {
     pub fn validate(&self) -> Result<(), String> {
         if self.backend.is_empty() {
@@ -39,6 +46,7 @@ impl GuestConfig {
                     components_dir.display()
                 ));
             }
+            validate_components(components_dir)?;
         }
         if self.memory_mb < 1024 {
             return Err("guest memory must be at least 1024 MiB".into());
@@ -83,6 +91,34 @@ impl GuestConfig {
             args,
         })
     }
+}
+
+fn validate_components(components_dir: &Path) -> Result<(), String> {
+    let manifest_path = components_dir.join("manifest.json");
+    let manifest = fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("read components manifest {}: {e}", manifest_path.display()))?;
+    let manifest: ComponentsManifest =
+        serde_json::from_str(&manifest).map_err(|e| format!("parse components manifest: {e}"))?;
+    if manifest.gapps_profile && !components_dir.join("gapps/gapps.mk").is_file() {
+        return Err("components manifest enables GApps but gapps/gapps.mk is missing".into());
+    }
+    if manifest.arm64_translation
+        && !components_dir
+            .join("arm_translation/lib64/libndk_translation.so")
+            .is_file()
+    {
+        return Err(
+            "components manifest enables ARM64 translation but the library is missing".into(),
+        );
+    }
+    if manifest.arm32_houdini
+        && !components_dir
+            .join("arm_translation/lib/libhoudini.so")
+            .is_file()
+    {
+        return Err("components manifest enables ARM32 Houdini but the library is missing".into());
+    }
+    Ok(())
 }
 
 pub struct GuestProcess {
@@ -149,10 +185,15 @@ mod tests {
     }
 
     #[test]
-    fn plan_forwards_components_directory() {
+    fn plan_forwards_validated_components_directory() {
         let root = tempdir();
         let components = root.join("components");
         fs::create_dir_all(&components).unwrap();
+        fs::write(
+            components.join("manifest.json"),
+            r#"{"gapps_profile":false,"arm64_translation":false,"arm32_houdini":false}"#,
+        )
+        .unwrap();
         let mut guest = config(&root);
         guest.components_dir = Some(components.clone());
         let plan = guest.plan().unwrap();

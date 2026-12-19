@@ -9,6 +9,7 @@ trap 'if test -n "${SERVER_PID:-}"; then kill "$SERVER_PID" 2>/dev/null || true;
 
 touch "$TMP_DIR/system.img"
 mkdir -p "$TMP_DIR/components"
+printf '%s\n' '{"gapps_profile":false,"arm64_translation":false,"arm32_houdini":false}' > "$TMP_DIR/components/manifest.json"
 plan=$($RUNTIME guest-plan \
   --backend test \
   --executable /bin/true \
