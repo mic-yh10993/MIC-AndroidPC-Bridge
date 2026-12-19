@@ -17,14 +17,14 @@ mkdir -p "$SRC_DIR"
 if [ ! -d "$SRC_DIR/.repo" ]; then
   (
     cd "$SRC_DIR"
-    repo init -u https://github.com/LineageOS/android.git -b "$BRANCH" --git-lfs --no-repo-verify
+    repo init -u https://github.com/LineageOS/android.git -b "$BRANCH" --depth=1 --git-lfs --no-repo-verify
   )
 fi
 mkdir -p "$SRC_DIR/.repo/local_manifests"
 cp "$ROOT_DIR/rom/local_manifest.xml" "$SRC_DIR/.repo/local_manifests/mic-androidpc.xml"
 (
   cd "$SRC_DIR"
-  repo sync -c --no-tags --no-clone-bundle --force-sync
+  repo sync -c --no-tags --no-clone-bundle --force-sync --depth=1 -j"${REPO_JOBS:-2}"
 )
 
 # The device tree is only the Android/LineageOS base. Window, file, input and
