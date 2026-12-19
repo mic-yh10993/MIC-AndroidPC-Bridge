@@ -2,7 +2,29 @@
 
 `MIC-AndroidPC-Bridge` 是一个面向 Linux 桌面的 Android 应用集成项目。正式目标是自研 Android 运行时、窗口桥接、文件桥接和输入法桥接，不把 Waydroid、Anbox 或其他 Android 容器作为运行依赖。
 
-当前仓库包含桌面集成层、运行时命令协议和 AOSP/LineageOS 代理输入法模块。底层 Android 运行时仍在实现中，现阶段的命令可以在没有 Android 运行时的机器上用 `--dry-run` 验证文件流程。
+当前仓库包含桌面集成层、Rust runtime、官方 AVD/AOSP x86_64 QEMU/KVM backend、AOSP/LineageOS 代理输入法模块和 ROM 外部组件 staging。QEMU 启动计划、进程启动和 ADB boot health 已实现。真实 Android image boot 仍需要带 `/dev/kvm` 的 Linux 主机和官方 Android package。
+
+完整实现状态、未实现边界、验证结果和交接步骤见 [HANDOFF.md](HANDOFF.md)。
+
+## 当前状态
+
+已实现：
+
+- Linux `launch/open/drop/register/unregister/doctor/settings` 桌面桥。
+- Rust Unix socket JSON-lines runtime 控制平面。
+- AVD/AOSP 镜像发现和完整启动文件校验。
+- QEMU/KVM 启动计划、data/shared 目录接线和 ADB 5555 转发。
+- `avd-start --wait-for-boot` 的 `adb` 与 `sys.boot_completed` 检查。
+- GApps 设置、外部 GApps/ARM staging 和 manifest 校验。
+- Python、Rust、ROM contract 和 fake AVD GitHub Actions 验证。
+
+未实现：
+
+- 在当前 Sandbox 中实际启动 Android image。Sandbox 没有 QEMU 和 `/dev/kvm`。
+- Android ActivityManager 真实应用启动和安装。
+- Wayland surface、GPU、真实窗口、剪贴板和拖放通道。
+- Android guest 内 `micshared` 的实际挂载。
+- 真实 ROM 中 IME、ARM 应用和 GApps 的端到端验证。
 
 ## 当前架构
 
@@ -13,7 +35,7 @@ Linux 桌面
 ├── SharedFiles 共享文件层
 ├── mic-androidpc-runtime 命令协议
 ├── JSON-lines 输入法协议
-└── 后续 Wayland data-device 接收器
+├── Wayland data-device 接收器（未实现）
           │
           ├── Unix socket
           ├── 共享目录协议
@@ -22,7 +44,7 @@ Linux 桌面
                     └── AOSP/LineageOS MicAndroidIme
 ```
 
-桌面侧只依赖 `mic-androidpc-runtime` 这个自有协议。运行时实现可以使用容器、轻量虚拟机或定制 Android system image，但不会调用 `waydroid` 命令。
+桌面侧只依赖 `mic-androidpc-runtime` 这个自有协议。当前运行时路线使用官方 Android AVD/AOSP x86_64 system image 和自有 QEMU/KVM backend。项目不会调用 `waydroid` 命令。
 
 ## 开发和测试
 
