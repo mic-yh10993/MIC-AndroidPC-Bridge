@@ -32,6 +32,8 @@ jobs:
           grep -q 'commit_text' android/MicAndroidIme/src/org/mic/androidpc/ime/MicAndroidPCInputMethodService.java
       - name: Check ROM configuration
         run: rom/validate.sh
+      - name: Check ARM translation contract
+        run: rom/validate-arm-translation.sh
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
