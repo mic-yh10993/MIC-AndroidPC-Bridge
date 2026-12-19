@@ -7,10 +7,14 @@ on:
         description: "Parallel build jobs"
         required: false
         default: "2"
+      runner:
+        description: "GitHub runner label with at least 120 GB free disk"
+        required: false
+        default: "ubuntu-24.04-16-core"
 
 jobs:
   build-rom:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +32,13 @@ jobs:
           sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
           sudo apt-get clean
           df -h /
+      - name: Check ROM build disk capacity
+        run: |
+          available=$(df --output=avail -BG / | tail -1 | tr -dc '0-9')
+          test "$available" -ge 120 || {
+            echo "LineageOS build requires at least 120 GB free; found ${available} GB" >&2
+            exit 4
+          }
       - name: Validate ROM contract
         run: rom/validate.sh
       - name: Build LineageOS system image
