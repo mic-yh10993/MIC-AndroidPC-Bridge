@@ -21,5 +21,7 @@ grep -q 'persist.mic.gapps.enabled=0' "$ROOT_DIR/rom/profiles/minimal.mk"
 grep -q 'vendor/mic/gapps/gapps.mk' "$ROOT_DIR/rom/profiles/gapps.mk"
 grep -q 'vendor/mic/arm_translation' "$ROOT_DIR/rom/build-lineage.sh"
 grep -q 'arm_translation.mk' "$ROOT_DIR/rom/build-lineage.sh"
+grep -q 'MIC_SKIP_SYNC' "$ROOT_DIR/rom/build-lineage.sh"
+grep -q 'MIC_PREBUILT_SYSTEM_IMAGE' "$ROOT_DIR/rom/build-lineage.sh"
 "$ROOT_DIR/rom/validate-arm-translation.sh"
 printf 'ROM configuration: PASS\n'

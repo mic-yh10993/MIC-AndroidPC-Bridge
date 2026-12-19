@@ -7,6 +7,19 @@ BRANCH=${LINEAGE_BRANCH:-lineage-24.0}
 LUNCH_TARGET=${LINEAGE_LUNCH_TARGET:-lineage_pc_x86_64-cp2a-userdebug}
 OUT_DIR=${LINEAGE_OUT_DIR:-"$SRC_DIR/out/target/product/pc_x86_64"}
 MIC_ENABLE_GAPPS=${MIC_ENABLE_GAPPS:-0}
+MIC_SKIP_SYNC=${MIC_SKIP_SYNC:-0}
+MIC_PREBUILT_SYSTEM_IMAGE=${MIC_PREBUILT_SYSTEM_IMAGE:-}
+
+mkdir -p "$ROOT_DIR/artifacts"
+if [ -n "$MIC_PREBUILT_SYSTEM_IMAGE" ]; then
+  test -s "$MIC_PREBUILT_SYSTEM_IMAGE" || {
+    echo "prebuilt system image is missing or empty: $MIC_PREBUILT_SYSTEM_IMAGE" >&2
+    exit 4
+  }
+  cp "$MIC_PREBUILT_SYSTEM_IMAGE" "$ROOT_DIR/artifacts/mic-androidpc-system.img"
+  printf 'reused prebuilt %s\n' "$ROOT_DIR/artifacts/mic-androidpc-system.img"
+  exit 0
+fi
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "missing required command: $1" >&2; exit 2; }; }
 need repo
@@ -22,10 +35,18 @@ if [ ! -d "$SRC_DIR/.repo" ]; then
 fi
 mkdir -p "$SRC_DIR/.repo/local_manifests"
 cp "$ROOT_DIR/rom/local_manifest.xml" "$SRC_DIR/.repo/local_manifests/mic-androidpc.xml"
-(
-  cd "$SRC_DIR"
-  repo sync -c --no-tags --no-clone-bundle --force-sync -j"${REPO_JOBS:-2}"
-)
+if [ "$MIC_SKIP_SYNC" != "1" ]; then
+  (
+    cd "$SRC_DIR"
+    repo sync -c --no-tags --no-clone-bundle --force-sync -j"${REPO_JOBS:-2}"
+  )
+else
+  test -d "$SRC_DIR/.repo" || {
+    echo 'MIC_SKIP_SYNC=1 requires an initialized LineageOS source tree' >&2
+    exit 5
+  }
+  printf 'skipping repo sync; reusing %s\n' "$SRC_DIR"
+fi
 
 # The device tree is only the Android/LineageOS base. Window, file, input and
 # process integration are supplied by MIC-AndroidPC-Bridge, not by Waydroid.
@@ -54,6 +75,5 @@ source "$SRC_DIR/build/envsetup.sh"
 lunch "$LUNCH_TARGET"
 m -j"${JOBS:-$(nproc)}" systemimage
 
-mkdir -p "$ROOT_DIR/artifacts"
 cp "$OUT_DIR/system.img" "$ROOT_DIR/artifacts/mic-androidpc-system.img"
 printf 'built %s\n' "$ROOT_DIR/artifacts/mic-androidpc-system.img"

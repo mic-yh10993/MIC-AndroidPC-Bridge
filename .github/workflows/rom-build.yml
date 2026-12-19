@@ -11,6 +11,14 @@ on:
         description: "Runner label; use a larger/self-hosted runner with at least 120 GB free disk for the full build"
         required: false
         default: "ubuntu-24.04"
+      skip_sync:
+        description: "Reuse an already initialized LineageOS source tree (1/0)"
+        required: false
+        default: "0"
+      prebuilt_image:
+        description: "Existing system image path on a persistent runner; skips the full build"
+        required: false
+        default: ""
 
 jobs:
   build-rom:
@@ -44,6 +52,8 @@ jobs:
       - name: Build LineageOS system image
         env:
           JOBS: ${{ inputs.jobs }}
+          MIC_SKIP_SYNC: ${{ inputs.skip_sync }}
+          MIC_PREBUILT_SYSTEM_IMAGE: ${{ inputs.prebuilt_image }}
         run: rom/build-lineage.sh
       - name: Upload system image
         uses: actions/upload-artifact@v4
