@@ -24,19 +24,24 @@ printf '%s\n' "$plan" | grep -q -- '--components-dir'
 test -d "$TMP_DIR/data"
 test -d "$TMP_DIR/shared"
 
-mkdir -p "$TMP_DIR/avd"
+mkdir -p "$TMP_DIR/avd" "$TMP_DIR/avd-data" "$TMP_DIR/avd-shared"
 touch "$TMP_DIR/avd/system.img" "$TMP_DIR/avd/vendor.img" \
   "$TMP_DIR/avd/ramdisk.img" "$TMP_DIR/avd/kernel-ranchu-64"
 avd_plan=$($RUNTIME avd-plan \
   --package-dir "$TMP_DIR/avd" \
   --qemu /fake/qemu-system-x86_64 \
+  --data-dir "$TMP_DIR/avd-data" \
+  --shared-dir "$TMP_DIR/avd-shared" \
   --memory-mb 2048 \
   --cpus 2)
 printf '%s\n' "$avd_plan" | grep -q 'q35,accel=kvm'
 printf '%s\n' "$avd_plan" | grep -q 'system.img'
+printf '%s\n' "$avd_plan" | grep -q 'mount_tag=micshared'
 $RUNTIME avd-start \
   --package-dir "$TMP_DIR/avd" \
   --qemu /fake/qemu-system-x86_64 \
+  --data-dir "$TMP_DIR/avd-data" \
+  --shared-dir "$TMP_DIR/avd-shared" \
   --memory-mb 2048 \
   --cpus 2 \
   --dry-run >/dev/null
@@ -44,6 +49,8 @@ rm "$TMP_DIR/avd/system.img"
 if $RUNTIME avd-plan \
   --package-dir "$TMP_DIR/avd" \
   --qemu /fake/qemu-system-x86_64 \
+  --data-dir "$TMP_DIR/avd-data" \
+  --shared-dir "$TMP_DIR/avd-shared" \
   --memory-mb 2048 \
   --cpus 2 >/dev/null 2>&1; then
   echo 'avd-plan unexpectedly accepted a package without system image' >&2

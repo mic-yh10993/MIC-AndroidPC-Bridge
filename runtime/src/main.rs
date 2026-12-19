@@ -5,6 +5,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 mod avd;
 mod desktop;
@@ -213,7 +214,7 @@ fn send_request(path: &Path, request: Request) -> std::io::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|guest-plan ...|avd-plan --package-dir DIR --qemu PATH --memory-mb N --cpus N|avd-start --package-dir DIR --qemu PATH --memory-mb N --cpus N [--dry-run]|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
+    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|guest-plan ...|avd-plan --package-dir DIR --qemu PATH --data-dir DIR --shared-dir DIR --memory-mb N --cpus N|avd-start --package-dir DIR --qemu PATH --data-dir DIR --shared-dir DIR --memory-mb N --cpus N [--dry-run] [--wait-for-boot --adb PATH --serial SERIAL --timeout-sec N]|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
     std::process::exit(2);
 }
 
@@ -265,6 +266,10 @@ fn main() -> std::io::Result<()> {
             let package_dir =
                 PathBuf::from(value_after(&args, "--package-dir").unwrap_or_else(|| usage()));
             let qemu = PathBuf::from(value_after(&args, "--qemu").unwrap_or_else(|| usage()));
+            let data_dir =
+                PathBuf::from(value_after(&args, "--data-dir").unwrap_or_else(|| usage()));
+            let shared_dir =
+                PathBuf::from(value_after(&args, "--shared-dir").unwrap_or_else(|| usage()));
             let memory_mb = value_after(&args, "--memory-mb")
                 .and_then(|value| value.parse().ok())
                 .unwrap_or_else(|| usage());
@@ -273,7 +278,7 @@ fn main() -> std::io::Result<()> {
                 .unwrap_or_else(|| usage());
             let images = avd::AvdImages::discover(&package_dir).map_err(std::io::Error::other)?;
             let plan = images
-                .plan(qemu, memory_mb, cpus)
+                .plan_with_runtime(qemu, memory_mb, cpus, &data_dir, &shared_dir)
                 .map_err(std::io::Error::other)?;
             println!(
                 "{}",
@@ -285,6 +290,10 @@ fn main() -> std::io::Result<()> {
             let package_dir =
                 PathBuf::from(value_after(&args, "--package-dir").unwrap_or_else(|| usage()));
             let qemu = PathBuf::from(value_after(&args, "--qemu").unwrap_or_else(|| usage()));
+            let data_dir =
+                PathBuf::from(value_after(&args, "--data-dir").unwrap_or_else(|| usage()));
+            let shared_dir =
+                PathBuf::from(value_after(&args, "--shared-dir").unwrap_or_else(|| usage()));
             let memory_mb = value_after(&args, "--memory-mb")
                 .and_then(|value| value.parse().ok())
                 .unwrap_or_else(|| usage());
@@ -293,7 +302,7 @@ fn main() -> std::io::Result<()> {
                 .unwrap_or_else(|| usage());
             let images = avd::AvdImages::discover(&package_dir).map_err(std::io::Error::other)?;
             let plan = images
-                .plan(qemu, memory_mb, cpus)
+                .plan_with_runtime(qemu, memory_mb, cpus, &data_dir, &shared_dir)
                 .map_err(std::io::Error::other)?;
             if args.iter().any(|arg| arg == "--dry-run") {
                 println!(
@@ -302,8 +311,24 @@ fn main() -> std::io::Result<()> {
                 );
                 return Ok(());
             }
-            let child = avd::spawn_qemu(&plan.qemu).map_err(std::io::Error::other)?;
+            let mut child = avd::spawn_qemu(&plan.qemu).map_err(std::io::Error::other)?;
             println!("started QEMU/KVM guest pid={}", child.id());
+            if args.iter().any(|arg| arg == "--wait-for-boot") {
+                let adb =
+                    PathBuf::from(value_after(&args, "--adb").unwrap_or_else(|| "adb".into()));
+                let serial =
+                    value_after(&args, "--serial").unwrap_or_else(|| "emulator-5554".into());
+                let timeout_sec = value_after(&args, "--timeout-sec")
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(120);
+                if let Err(error) =
+                    avd::wait_for_boot(&adb, &serial, Duration::from_secs(timeout_sec))
+                {
+                    let _ = child.kill();
+                    return Err(std::io::Error::other(error));
+                }
+                println!("Android guest boot completed: serial={serial}");
+            }
             Ok(())
         }
         "status" => send_request(&path, Request::Status),

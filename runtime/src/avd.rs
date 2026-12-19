@@ -1,6 +1,8 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::thread;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AvdImages {
@@ -106,6 +108,44 @@ impl AvdImages {
             qemu: self.qemu_plan(executable, memory_mb, cpus)?,
         })
     }
+
+    pub fn plan_with_runtime(
+        &self,
+        executable: impl Into<PathBuf>,
+        memory_mb: u32,
+        cpus: u32,
+        data_dir: &Path,
+        shared_dir: &Path,
+    ) -> Result<AvdPlan, String> {
+        if !data_dir.is_dir() {
+            return Err(format!(
+                "AVD data directory does not exist: {}",
+                data_dir.display()
+            ));
+        }
+        if !shared_dir.is_dir() {
+            return Err(format!(
+                "AVD shared directory does not exist: {}",
+                shared_dir.display()
+            ));
+        }
+        let mut qemu = self.qemu_plan(executable, memory_mb, cpus)?;
+        let data_image = data_dir.join("userdata.img");
+        if data_image.is_file() {
+            add_drive(&mut qemu.args, "data", Some(&data_image), false);
+        }
+        qemu.args.extend([
+            "-virtfs".into(),
+            format!(
+                "local,path={},mount_tag=micshared,security_model=none,id=micshared",
+                shared_dir.display()
+            ),
+        ]);
+        Ok(AvdPlan {
+            images: self.clone(),
+            qemu,
+        })
+    }
 }
 
 pub fn spawn_qemu(plan: &QemuPlan) -> Result<Child, String> {
@@ -124,6 +164,32 @@ pub fn spawn_qemu(plan: &QemuPlan) -> Result<Child, String> {
         .args(&plan.args)
         .spawn()
         .map_err(|error| format!("spawn QEMU/KVM guest: {error}"))
+}
+
+pub fn wait_for_boot(adb: &Path, serial: &str, timeout: Duration) -> Result<(), String> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "Android boot did not reach sys.boot_completed=1 within {} seconds",
+                timeout.as_secs()
+            ));
+        }
+        let state = Command::new(adb)
+            .args(["-s", serial, "get-state"])
+            .output()
+            .map_err(|error| format!("run adb get-state: {error}"))?;
+        if state.status.success() && String::from_utf8_lossy(&state.stdout).trim() == "device" {
+            let boot = Command::new(adb)
+                .args(["-s", serial, "shell", "getprop", "sys.boot_completed"])
+                .output()
+                .map_err(|error| format!("run adb boot probe: {error}"))?;
+            if boot.status.success() && String::from_utf8_lossy(&boot.stdout).trim() == "1" {
+                return Ok(());
+            }
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
 }
 
 fn first_file(dir: &Path, names: &[&str]) -> Option<PathBuf> {
