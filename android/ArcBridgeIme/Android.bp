@@ -1,0 +1,10 @@
+android_app {
+    name: "ArcBridgeIme",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    privileged: true,
+    product_specific: true,
+    certificate: "platform",
+}

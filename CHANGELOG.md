@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — Stage 6
+
+- Added the AOSP/LineageOS `ArcBridgeIme` Soong module.
+- Added a privileged Android `InputMethodService` with abstract LocalSocket transport.
+- Added Android handling for `commit_text` and fallback `key_event` messages.
+- Added CI structure checks for the ROM module.
+
 ## 0.5.0 — Stage 5
 
 - Added `drop` for file-manager custom actions and stdin-based file delivery.

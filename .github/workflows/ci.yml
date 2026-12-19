@@ -24,3 +24,9 @@ jobs:
         run: PYTHONPATH=src python -m unittest discover -s tests -v
       - name: Check CLI
         run: PYTHONPATH=src python -m arcbridge.cli --help
+      - name: Check Android ROM module
+        run: |
+          test -f android/ArcBridgeIme/Android.bp
+          test -f android/ArcBridgeIme/AndroidManifest.xml
+          grep -q 'ArcBridgeInputMethodService' android/ArcBridgeIme/AndroidManifest.xml
+          grep -q 'commit_text' android/ArcBridgeIme/src/org/arcbridge/ime/ArcBridgeInputMethodService.java

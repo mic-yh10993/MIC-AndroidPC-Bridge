@@ -77,3 +77,5 @@ printf '%s\n' ~/下载/a.pdf | arcbridge drop com.example.viewer --stdin --dry-r
 当前阶段已经加入 Waydroid 能力探测和共享目录检查。接下来接入定制 ROM：预置代理 IME、声明共享目录权限，并为宿主 `text-input-v3` 桥接保留独立接口。桌面侧代码不会绑定某个 Android 镜像，方便后续切换到定制 LineageOS 或其他运行时。
 
 输入法桥接的第一版协议位于 `arcbridge.ime`。它使用版本化 JSON-lines 消息，支持 `commit_text`、`key_event`、`focus_changed` 和 `cursor_rect`。定制 ROM 的代理 IME 可以把这些消息映射到 Android `InputConnection`，桌面端通过 Unix socket 发送。
+
+Android 侧代理 IME 已放在 `android/ArcBridgeIme`。它是一个 AOSP Soong 模块，使用 `InputMethodService` 和 abstract LocalSocket `arcbridge-ime` 接收协议消息。复制到 AOSP/LineageOS 产品树后，可通过 `PRODUCT_PACKAGES += ArcBridgeIme` 和 `m ArcBridgeIme` 构建。
