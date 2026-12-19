@@ -31,6 +31,9 @@ mkdir -p "$SRC_DIR/device/mic/androidpc"
 cp -r "$ROOT_DIR/android/MicAndroidIme" "$SRC_DIR/device/mic/androidpc/"
 cp "$ROOT_DIR/rom/profiles/minimal.mk" "$SRC_DIR/device/mic/androidpc/minimal.mk"
 cp "$ROOT_DIR/rom/profiles/gapps.mk" "$SRC_DIR/device/mic/androidpc/gapps.mk"
+mkdir -p "$SRC_DIR/vendor/mic/arm_translation"
+cp "$ROOT_DIR/rom/arm_translation.mk" \
+  "$SRC_DIR/vendor/mic/arm_translation/arm_translation.mk"
 cat > "$SRC_DIR/device/mic/androidpc/product.mk" <<'EOF'
 # MIC-AndroidPC-Bridge product additions.
 $(call inherit-product, device/mic/androidpc/minimal.mk)
