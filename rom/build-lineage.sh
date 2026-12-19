@@ -22,7 +22,10 @@ if [ ! -d "$SRC_DIR/.repo" ]; then
 fi
 mkdir -p "$SRC_DIR/.repo/local_manifests"
 cp "$ROOT_DIR/rom/local_manifest.xml" "$SRC_DIR/.repo/local_manifests/mic-androidpc.xml"
-repo -C "$SRC_DIR" sync -c --no-tags --no-clone-bundle --force-sync
+(
+  cd "$SRC_DIR"
+  repo sync -c --no-tags --no-clone-bundle --force-sync
+)
 
 # The device tree is only the Android/LineageOS base. Window, file, input and
 # process integration are supplied by MIC-AndroidPC-Bridge, not by Waydroid.
