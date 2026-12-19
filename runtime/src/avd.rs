@@ -34,12 +34,18 @@ impl AvdImages {
         }
         let system = first_file(package_dir, &["system.img", "system-qemu.img"])
             .ok_or_else(|| "AVD package has no system.img or system-qemu.img".to_string())?;
+        let vendor = first_file(package_dir, &["vendor.img", "vendor-qemu.img"])
+            .ok_or_else(|| "AVD package has no vendor.img or vendor-qemu.img".to_string())?;
+        let ramdisk = first_file(package_dir, &["ramdisk.img"])
+            .ok_or_else(|| "AVD package has no ramdisk.img".to_string())?;
+        let kernel = first_file(package_dir, &["kernel-ranchu-64", "kernel-ranchu"])
+            .ok_or_else(|| "AVD package has no kernel-ranchu-64 or kernel-ranchu".to_string())?;
         Ok(Self {
             package_dir: package_dir.to_path_buf(),
             system,
-            vendor: first_file(package_dir, &["vendor.img", "vendor-qemu.img"]),
-            ramdisk: first_file(package_dir, &["ramdisk.img"]),
-            kernel: first_file(package_dir, &["kernel-ranchu-64", "kernel-ranchu"]),
+            vendor: Some(vendor),
+            ramdisk: Some(ramdisk),
+            kernel: Some(kernel),
             userdata: first_file(package_dir, &["userdata.img"]),
         })
     }
