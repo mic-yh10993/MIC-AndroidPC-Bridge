@@ -44,3 +44,5 @@ jobs:
           cargo fmt --manifest-path runtime/Cargo.toml -- --check
           cargo test --manifest-path runtime/Cargo.toml
           cargo build --release --manifest-path runtime/Cargo.toml
+      - name: Runtime end-to-end smoke test
+        run: runtime/smoke.sh
