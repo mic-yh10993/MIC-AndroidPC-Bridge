@@ -9,6 +9,7 @@ OUT_DIR=${LINEAGE_OUT_DIR:-"$SRC_DIR/out/target/product/pc_x86_64"}
 MIC_ENABLE_GAPPS=${MIC_ENABLE_GAPPS:-0}
 MIC_SKIP_SYNC=${MIC_SKIP_SYNC:-0}
 MIC_PREBUILT_SYSTEM_IMAGE=${MIC_PREBUILT_SYSTEM_IMAGE:-}
+MIC_PREBUILT_ANDROID_DIR=${MIC_PREBUILT_ANDROID_DIR:-}
 
 mkdir -p "$ROOT_DIR/artifacts"
 if [ -n "$MIC_PREBUILT_SYSTEM_IMAGE" ]; then
@@ -18,6 +19,14 @@ if [ -n "$MIC_PREBUILT_SYSTEM_IMAGE" ]; then
   }
   cp "$MIC_PREBUILT_SYSTEM_IMAGE" "$ROOT_DIR/artifacts/mic-androidpc-system.img"
   printf 'reused prebuilt %s\n' "$ROOT_DIR/artifacts/mic-androidpc-system.img"
+  exit 0
+fi
+if [ -n "$MIC_PREBUILT_ANDROID_DIR" ]; then
+  "$ROOT_DIR/rom/validate-android-prebuilt.sh" "$MIC_PREBUILT_ANDROID_DIR"
+  prebuilt_image="$MIC_PREBUILT_ANDROID_DIR/system.img"
+  test -s "$prebuilt_image" || prebuilt_image="$MIC_PREBUILT_ANDROID_DIR/system-qemu.img"
+  cp "$prebuilt_image" "$ROOT_DIR/artifacts/mic-androidpc-system.img"
+  printf 'reused official Android prebuilt %s\n' "$ROOT_DIR/artifacts/mic-androidpc-system.img"
   exit 0
 fi
 

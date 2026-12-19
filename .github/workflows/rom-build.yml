@@ -19,6 +19,10 @@ on:
         description: "Existing system image path on a persistent runner; skips the full build"
         required: false
         default: ""
+      android_prebuilt_dir:
+        description: "External Android AVD/AOSP package directory on a persistent runner"
+        required: false
+        default: ""
 
 jobs:
   build-rom:
@@ -54,6 +58,7 @@ jobs:
           JOBS: ${{ inputs.jobs }}
           MIC_SKIP_SYNC: ${{ inputs.skip_sync }}
           MIC_PREBUILT_SYSTEM_IMAGE: ${{ inputs.prebuilt_image }}
+          MIC_PREBUILT_ANDROID_DIR: ${{ inputs.android_prebuilt_dir }}
         run: rom/build-lineage.sh
       - name: Upload system image
         uses: actions/upload-artifact@v4
