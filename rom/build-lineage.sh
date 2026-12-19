@@ -24,7 +24,7 @@ mkdir -p "$SRC_DIR/.repo/local_manifests"
 cp "$ROOT_DIR/rom/local_manifest.xml" "$SRC_DIR/.repo/local_manifests/mic-androidpc.xml"
 (
   cd "$SRC_DIR"
-  repo sync -c --no-tags --no-clone-bundle --force-sync --depth=1 -j"${REPO_JOBS:-2}"
+  repo sync -c --no-tags --no-clone-bundle --force-sync -j"${REPO_JOBS:-2}"
 )
 
 # The device tree is only the Android/LineageOS base. Window, file, input and
