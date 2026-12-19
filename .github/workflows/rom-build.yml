@@ -1,0 +1,36 @@
+name: LineageOS ROM build
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Parallel build jobs"
+        required: false
+        default: "2"
+
+jobs:
+  build-rom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install repo launcher
+        run: |
+          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod +x /usr/local/bin/repo
+      - name: Install ROM host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-lfs bc bison flex gperf build-essential zip curl zstd xsltproc python3
+      - name: Validate ROM contract
+        run: rom/validate.sh
+      - name: Build LineageOS system image
+        env:
+          JOBS: ${{ inputs.jobs }}
+        run: rom/build-lineage.sh
+      - name: Upload system image
+        uses: actions/upload-artifact@v4
+        with:
+          name: mic-androidpc-system-image
+          path: artifacts/mic-androidpc-system.img
+          if-no-files-found: error

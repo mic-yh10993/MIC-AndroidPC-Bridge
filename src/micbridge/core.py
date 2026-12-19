@@ -12,28 +12,23 @@ class Runtime(Protocol):
     def launch(self, package: str, uri: str | None = None) -> None: ...
 
 
-class WaydroidRuntime:
-    """Waydroid adapter. The rest of the application does not depend on CLI details."""
+class MicAndroidRuntime:
+    """Adapter for the self-owned mic-androidpc-runtime executable."""
 
-    def __init__(self, executable: str = "waydroid") -> None:
+    def __init__(self, executable: str = "mic-androidpc-runtime") -> None:
         self.executable = executable
 
     def launch(self, package: str, uri: str | None = None) -> None:
         if uri is None:
-            command = [self.executable, "app", "launch", package]
+            command = [self.executable, "launch", "--package", package]
         else:
-            # Android's VIEW intent lets compatible activities open the shared file.
             command = [
                 self.executable,
-                "shell",
-                "am",
-                "start",
-                "-a",
-                "android.intent.action.VIEW",
-                "-d",
-                uri,
-                "-p",
+                "open",
+                "--package",
                 package,
+                "--uri",
+                uri,
             ]
         subprocess.run(command, check=True)
 

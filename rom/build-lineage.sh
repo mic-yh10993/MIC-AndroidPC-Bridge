@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+SRC_DIR=${LINEAGE_SRC_DIR:-"$ROOT_DIR/.lineage-src"}
+BRANCH=${LINEAGE_BRANCH:-lineage-24.0}
+LUNCH_TARGET=${LINEAGE_LUNCH_TARGET:-lineage_pc_x86_64-cp2a-userdebug}
+OUT_DIR=${LINEAGE_OUT_DIR:-"$SRC_DIR/out/target/product/pc_x86_64"}
+
+need() { command -v "$1" >/dev/null 2>&1 || { echo "missing required command: $1" >&2; exit 2; }; }
+need repo
+need git
+need python3
+
+mkdir -p "$SRC_DIR"
+if [ ! -d "$SRC_DIR/.repo" ]; then
+  (
+    cd "$SRC_DIR"
+    repo init -u https://github.com/LineageOS/android.git -b "$BRANCH" --git-lfs --no-repo-verify
+  )
+fi
+mkdir -p "$SRC_DIR/.repo/local_manifests"
+cp "$ROOT_DIR/rom/local_manifest.xml" "$SRC_DIR/.repo/local_manifests/mic-androidpc.xml"
+repo -C "$SRC_DIR" sync -c --no-tags --no-clone-bundle --force-sync
+
+# The device tree is only the Android/LineageOS base. Window, file, input and
+# process integration are supplied by MIC-AndroidPC-Bridge, not by Waydroid.
+
+mkdir -p "$SRC_DIR/device/mic/androidpc"
+cp -r "$ROOT_DIR/android/MicAndroidIme" "$SRC_DIR/device/mic/androidpc/"
+cat > "$SRC_DIR/device/mic/androidpc/product.mk" <<'EOF'
+# MIC-AndroidPC-Bridge product additions.
+PRODUCT_PACKAGES += MicAndroidIme
+$(call inherit-product-if-exists, vendor/mic/arm_translation/arm_translation.mk)
+EOF
+
+source "$SRC_DIR/build/envsetup.sh"
+lunch "$LUNCH_TARGET"
+m -j"${JOBS:-$(nproc)}" systemimage
+
+mkdir -p "$ROOT_DIR/artifacts"
+cp "$OUT_DIR/system.img" "$ROOT_DIR/artifacts/mic-androidpc-system.img"
+printf 'built %s\n' "$ROOT_DIR/artifacts/mic-androidpc-system.img"

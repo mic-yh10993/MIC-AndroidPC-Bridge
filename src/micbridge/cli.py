@@ -5,9 +5,9 @@ import os
 import sys
 from pathlib import Path
 
-from .core import Bridge, SharedFiles, WaydroidRuntime
+from .core import Bridge, MicAndroidRuntime, SharedFiles
 from .desktop import DesktopApp, DesktopRegistry
-from .doctor import collect, waydroid_status
+from .doctor import collect, runtime_status
 
 
 class _NoopRuntime:
@@ -16,12 +16,12 @@ class _NoopRuntime:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="arcbridge")
+    parser = argparse.ArgumentParser(prog="mic-androidpc-bridge")
     parser.add_argument(
         "--shared-dir",
         type=Path,
-        default=Path(os.environ.get("ARCBRIDGE_SHARED_DIR", "~/.local/share/arc-bridge/Host")),
-        help="directory visible to Android (default: ~/.local/share/arc-bridge/Host)",
+        default=Path(os.environ.get("ARCBRIDGE_SHARED_DIR", "~/.local/share/MIC-AndroidPC-Bridge/Host")),
+        help="directory visible to Android (default: ~/.local/share/MIC-AndroidPC-Bridge/Host)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     unregister.add_argument("--desktop-dir", type=Path)
 
     doctor = sub.add_parser("doctor", help="check the host integration environment")
-    doctor.add_argument("--status", action="store_true", help="also query the Waydroid container")
+    doctor.add_argument("--status", action="store_true", help="also query the self-owned runtime")
     return parser
 
 
@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         report = collect(args.shared_dir)
         checks = list(report.checks)
         if args.status:
-            checks.append(waydroid_status())
+            checks.append(runtime_status())
             report = type(report)(tuple(checks))
         print(report.to_json())
         return 0 if report.ok else 1
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         print("removed" if removed else "not found")
         return 0
 
-    bridge = Bridge(WaydroidRuntime(), SharedFiles(args.shared_dir))
+    bridge = Bridge(MicAndroidRuntime(), SharedFiles(args.shared_dir))
     if args.command == "launch":
         bridge.launch(args.package)
         return 0

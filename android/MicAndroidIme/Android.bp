@@ -1,5 +1,5 @@
 android_app {
-    name: "ArcBridgeIme",
+    name: "MicAndroidIme",
     srcs: ["src/**/*.java"],
     resource_dirs: ["res"],
     manifest: "AndroidManifest.xml",

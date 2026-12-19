@@ -23,10 +23,12 @@ jobs:
       - name: Run unit tests
         run: PYTHONPATH=src python -m unittest discover -s tests -v
       - name: Check CLI
-        run: PYTHONPATH=src python -m arcbridge.cli --help
+        run: PYTHONPATH=src python -m micbridge.cli --help
       - name: Check Android ROM module
         run: |
-          test -f android/ArcBridgeIme/Android.bp
-          test -f android/ArcBridgeIme/AndroidManifest.xml
-          grep -q 'ArcBridgeInputMethodService' android/ArcBridgeIme/AndroidManifest.xml
-          grep -q 'commit_text' android/ArcBridgeIme/src/org/arcbridge/ime/ArcBridgeInputMethodService.java
+          test -f android/MicAndroidIme/Android.bp
+          test -f android/MicAndroidIme/AndroidManifest.xml
+          grep -q 'MicAndroidPCInputMethodService' android/MicAndroidIme/AndroidManifest.xml
+          grep -q 'commit_text' android/MicAndroidIme/src/org/mic/androidpc/ime/MicAndroidPCInputMethodService.java
+      - name: Check ROM configuration
+        run: rom/validate.sh

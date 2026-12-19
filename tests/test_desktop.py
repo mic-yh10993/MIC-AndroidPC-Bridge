@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from arcbridge.desktop import DesktopApp, DesktopRegistry
+from micbridge.desktop import DesktopApp, DesktopRegistry
 
 
 class DesktopRegistryTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class DesktopRegistryTests(unittest.TestCase):
         rendered = app.render()
 
         self.assertIn('Name=我的编辑器', rendered)
-        self.assertIn('Exec=arcbridge --shared-dir "/home/user/My Files" open com.example.editor %f', rendered)
+        self.assertIn('Exec=mic-androidpc-bridge --shared-dir "/home/user/My Files" open com.example.editor %f', rendered)
         self.assertIn("MimeType=text/plain;text/markdown;", rendered)
 
     def test_install_and_uninstall(self):

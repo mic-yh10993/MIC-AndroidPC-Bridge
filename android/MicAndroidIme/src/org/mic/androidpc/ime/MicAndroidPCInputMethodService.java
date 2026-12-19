@@ -1,4 +1,4 @@
-package org.arcbridge.ime;
+package org.mic.androidpc.ime;
 
 import android.inputmethodservice.InputMethodService;
 import android.os.Bundle;
@@ -17,11 +17,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Minimal ROM-side endpoint for the arc-bridge JSON-lines IME protocol.
+ * Minimal ROM-side endpoint for the MIC-AndroidPC-Bridge JSON-lines IME protocol.
  * The host-side transport is intentionally separate from Android InputConnection.
  */
-public final class ArcBridgeInputMethodService extends InputMethodService {
-    private static final String SOCKET_NAME = "arcbridge-ime";
+public final class MicAndroidPCInputMethodService extends InputMethodService {
+    private static final String SOCKET_NAME = "mic-androidpc-bridge-ime";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean running;
     private LocalServerSocket server;

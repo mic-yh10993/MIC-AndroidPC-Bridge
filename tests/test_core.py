@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote
 from unittest.mock import patch
 
-from arcbridge.core import Bridge, SharedFiles
+from micbridge.core import Bridge, SharedFiles
 
 
 class FakeRuntime:
@@ -16,24 +16,20 @@ class FakeRuntime:
 
 
 class BridgeTests(unittest.TestCase):
-    @patch("arcbridge.core.subprocess.run")
-    def test_waydroid_open_targets_package_with_p_flag(self, run):
-        from arcbridge.core import WaydroidRuntime
+    @patch("micbridge.core.subprocess.run")
+    def test_runtime_open_targets_package_with_protocol_flags(self, run):
+        from micbridge.core import MicAndroidRuntime
 
-        WaydroidRuntime().launch("com.example.editor", "file:///tmp/report.txt")
+        MicAndroidRuntime().launch("com.example.editor", "file:///tmp/report.txt")
 
         run.assert_called_once_with(
             [
-                "waydroid",
-                "shell",
-                "am",
-                "start",
-                "-a",
-                "android.intent.action.VIEW",
-                "-d",
-                "file:///tmp/report.txt",
-                "-p",
+                "mic-androidpc-runtime",
+                "open",
+                "--package",
                 "com.example.editor",
+                "--uri",
+                "file:///tmp/report.txt",
             ],
             check=True,
         )

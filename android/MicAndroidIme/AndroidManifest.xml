@@ -1,12 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.arcbridge.ime">
+    package="org.mic.androidpc.ime">
     <application
-        android:label="ArcBridge IME"
+        android:label="MicAndroidPC IME"
         android:directBootAware="true"
         android:persistent="true">
         <service
-            android:name=".ArcBridgeInputMethodService"
-            android:label="ArcBridge IME"
+            android:name=".MicAndroidPCInputMethodService"
+            android:label="MicAndroidPC IME"
             android:permission="android.permission.BIND_INPUT_METHOD"
             android:exported="true">
             <intent-filter>

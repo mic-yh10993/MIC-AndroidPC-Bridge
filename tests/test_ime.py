@@ -3,7 +3,7 @@ import socket
 import threading
 import unittest
 
-from arcbridge.ime import ImeClient, ImeMessage, PROTOCOL_VERSION, commit_text, cursor_rect, key_event
+from micbridge.ime import ImeClient, ImeMessage, PROTOCOL_VERSION, commit_text, cursor_rect, key_event
 
 
 class ImeProtocolTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class ImeProtocolTests(unittest.TestCase):
 
     def test_client_sends_one_json_line(self):
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        path = "/tmp/arcbridge-ime-test.sock"
+        path = "/tmp/mic-androidpc-bridge-ime-test.sock"
         try:
             server.bind(path)
             server.listen(1)

@@ -22,7 +22,7 @@ class DesktopApp:
     mime_types: tuple[str, ...]
     name: str | None = None
     desktop_id: str | None = None
-    executable: str = "arcbridge"
+    executable: str = "mic-androidpc-bridge"
     shared_dir: Path | None = None
 
     def __post_init__(self) -> None:
@@ -36,7 +36,7 @@ class DesktopApp:
 
     @property
     def id(self) -> str:
-        return self.desktop_id or f"arcbridge-{self.package}"
+        return self.desktop_id or f"mic-androidpc-bridge-{self.package}"
 
     @property
     def display_name(self) -> str:

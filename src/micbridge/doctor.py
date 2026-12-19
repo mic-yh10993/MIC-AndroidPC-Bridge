@@ -41,8 +41,8 @@ def _command_check(name: str, command: str, required: bool = True) -> Check:
 
 def collect(shared_dir: Path) -> DoctorReport:
     checks = [
-        _command_check("waydroid", "waydroid"),
-        _command_check("arcbridge", "arcbridge", required=False),
+        _command_check("mic-androidpc-runtime", "mic-androidpc-runtime"),
+        _command_check("mic-androidpc-bridge", "mic-androidpc-bridge", required=False),
         _command_check("desktop database updater", "update-desktop-database", required=False),
         Check(
             "wayland session",
@@ -75,15 +75,15 @@ def _can_create(path: Path) -> bool:
         return False
 
 
-def waydroid_status() -> Check:
-    executable = shutil.which("waydroid")
+def runtime_status() -> Check:
+    executable = shutil.which("mic-androidpc-runtime")
     if not executable:
-        return Check("waydroid container", False, "waydroid not found")
+        return Check("mic-androidpc-runtime", False, "mic-androidpc-runtime not found")
     try:
         result = subprocess.run(
-            [executable, "status"], capture_output=True, text=True, timeout=10, check=False
+            [executable, "status", "--json"], capture_output=True, text=True, timeout=10, check=False
         )
     except (OSError, subprocess.TimeoutExpired) as error:
-        return Check("waydroid container", False, str(error))
+        return Check("mic-androidpc-runtime", False, str(error))
     detail = (result.stdout or result.stderr).strip() or f"exit code {result.returncode}"
-    return Check("waydroid container", result.returncode == 0, detail)
+    return Check("mic-androidpc-runtime status", result.returncode == 0, detail)

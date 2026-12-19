@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from arcbridge.doctor import Check, DoctorReport, collect
+from micbridge.doctor import Check, DoctorReport, collect
 
 
 class DoctorTests(unittest.TestCase):
@@ -15,11 +15,11 @@ class DoctorTests(unittest.TestCase):
         self.assertFalse(payload["ok"])
         self.assertEqual(len(payload["checks"]), 2)
 
-    @patch("arcbridge.doctor.shutil.which", side_effect=lambda command: "/bin/" + command if command == "waydroid" else None)
+    @patch("micbridge.doctor.shutil.which", side_effect=lambda command: "/bin/" + command if command == "mic-androidpc-runtime" else None)
     def test_collect_accepts_existing_shared_directory(self, _which):
         with TemporaryDirectory() as directory:
             report = collect(Path(directory) / "shared")
-            self.assertTrue(any(check.name == "waydroid" and check.ok for check in report.checks))
+            self.assertTrue(any(check.name == "mic-androidpc-runtime" and check.ok for check in report.checks))
             self.assertTrue(any(check.name == "shared directory" and check.ok for check in report.checks))
 
 

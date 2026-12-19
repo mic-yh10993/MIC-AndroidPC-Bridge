@@ -1,8 +1,17 @@
 # Changelog
 
+## 0.7.0 — MIC-AndroidPC-Bridge rename and ROM build
+
+- Renamed the repository and product to `MIC-AndroidPC-Bridge`.
+- Removed Waydroid from the runtime execution path.
+- Added the `mic-androidpc-runtime` command contract.
+- Added a reproducible LineageOS x86_64 source manifest and build script.
+- Added ARM64 `libndk_translation` and optional ARM32 Houdini native-bridge configuration.
+- Added a manual GitHub Actions ROM build workflow and local ROM validation.
+
 ## 0.6.0 — Stage 6
 
-- Added the AOSP/LineageOS `ArcBridgeIme` Soong module.
+- Added the AOSP/LineageOS `MicAndroidIme` Soong module.
 - Added a privileged Android `InputMethodService` with abstract LocalSocket transport.
 - Added Android handling for `commit_text` and fallback `key_event` messages.
 - Added CI structure checks for the ROM module.

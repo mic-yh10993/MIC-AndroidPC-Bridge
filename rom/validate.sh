@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+test -s "$ROOT_DIR/rom/local_manifest.xml"
+test -x "$ROOT_DIR/rom/build-lineage.sh"
+test -s "$ROOT_DIR/rom/arm_translation.mk"
+test -s "$ROOT_DIR/android/MicAndroidIme/Android.bp"
+grep -q 'android_device_pc_x86_64' "$ROOT_DIR/rom/local_manifest.xml"
+grep -q 'lineage_pc_x86_64-cp2a-userdebug' "$ROOT_DIR/rom/build-lineage.sh"
+grep -q 'libndk_translation.so' "$ROOT_DIR/rom/arm_translation.mk"
+grep -q 'libhoudini.so' "$ROOT_DIR/rom/arm_translation.mk"
+grep -q 'PRODUCT_PACKAGES += MicAndroidIme' "$ROOT_DIR/rom/build-lineage.sh"
+printf 'ROM configuration: PASS\n'

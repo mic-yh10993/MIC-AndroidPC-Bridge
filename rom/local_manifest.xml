@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+    <!-- LineageOS PC device tree used as the base for MIC-AndroidPC-Bridge. -->
+    <remote name="mic-lineage-pc" fetch="https://github.com/mateusseiboth" revision="lineage-24.0" />
+    <project name="android_device_pc_x86_64" path="device/pc/pc_x86_64" remote="mic-lineage-pc" />
+</manifest>
