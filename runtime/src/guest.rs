@@ -1,3 +1,4 @@
+use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -13,7 +14,7 @@ pub struct GuestConfig {
     pub cpus: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GuestLaunchPlan {
     pub executable: PathBuf,
     pub args: Vec<String>,

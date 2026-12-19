@@ -212,7 +212,7 @@ fn send_request(path: &Path, request: Request) -> std::io::Result<()> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
+    eprintln!("usage: mic-androidpc-runtime [--socket PATH] serve|guest-plan --backend NAME --executable PATH --system-image PATH --data-dir PATH --shared-dir PATH --memory-mb N --cpus N|launch --package PKG|open --package PKG --uri URI|configure --gapps on|off|status|stop --package PKG");
     std::process::exit(2);
 }
 
@@ -229,6 +229,36 @@ fn main() -> std::io::Result<()> {
     let operation = args.first().map(String::as_str).unwrap_or_else(|| usage());
     match operation {
         "serve" => serve(&path),
+        "guest-plan" => {
+            let config = guest::GuestConfig {
+                backend: value_after(&args, "--backend").unwrap_or_else(|| usage()),
+                executable: PathBuf::from(
+                    value_after(&args, "--executable").unwrap_or_else(|| usage()),
+                ),
+                system_image: PathBuf::from(
+                    value_after(&args, "--system-image").unwrap_or_else(|| usage()),
+                ),
+                data_dir: PathBuf::from(
+                    value_after(&args, "--data-dir").unwrap_or_else(|| usage()),
+                ),
+                shared_dir: PathBuf::from(
+                    value_after(&args, "--shared-dir").unwrap_or_else(|| usage()),
+                ),
+                memory_mb: value_after(&args, "--memory-mb")
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or_else(|| usage()),
+                cpus: value_after(&args, "--cpus")
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or_else(|| usage()),
+            };
+            config.prepare().map_err(std::io::Error::other)?;
+            let plan = config.plan().map_err(std::io::Error::other)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&plan).map_err(std::io::Error::other)?
+            );
+            Ok(())
+        }
         "status" => send_request(&path, Request::Status),
         "configure" => {
             let value = value_after(&args, "--gapps").unwrap_or_else(|| usage());
