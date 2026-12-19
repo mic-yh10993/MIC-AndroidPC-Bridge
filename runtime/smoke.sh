@@ -37,6 +37,7 @@ avd_plan=$($RUNTIME avd-plan \
 printf '%s\n' "$avd_plan" | grep -q 'q35,accel=kvm'
 printf '%s\n' "$avd_plan" | grep -q 'system.img'
 printf '%s\n' "$avd_plan" | grep -q 'mount_tag=micshared'
+printf '%s\n' "$avd_plan" | grep -q 'hostfwd=tcp::5555-:5555'
 $RUNTIME avd-start \
   --package-dir "$TMP_DIR/avd" \
   --qemu /fake/qemu-system-x86_64 \

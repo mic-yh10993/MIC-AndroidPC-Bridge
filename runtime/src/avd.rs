@@ -71,6 +71,10 @@ impl AvdImages {
             "-smp".into(),
             cpus.to_string(),
             "-nographic".into(),
+            "-netdev".into(),
+            "user,id=micnet,hostfwd=tcp::5555-:5555".into(),
+            "-device".into(),
+            "virtio-net-pci,netdev=micnet".into(),
         ];
         if let Some(kernel) = &self.kernel {
             args.extend(["-kernel".into(), kernel.display().to_string()]);

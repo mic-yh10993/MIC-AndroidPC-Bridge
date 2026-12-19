@@ -317,7 +317,7 @@ fn main() -> std::io::Result<()> {
                 let adb =
                     PathBuf::from(value_after(&args, "--adb").unwrap_or_else(|| "adb".into()));
                 let serial =
-                    value_after(&args, "--serial").unwrap_or_else(|| "emulator-5554".into());
+                    value_after(&args, "--serial").unwrap_or_else(|| "127.0.0.1:5555".into());
                 let timeout_sec = value_after(&args, "--timeout-sec")
                     .and_then(|value| value.parse().ok())
                     .unwrap_or(120);
