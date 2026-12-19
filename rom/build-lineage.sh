@@ -10,6 +10,13 @@ MIC_ENABLE_GAPPS=${MIC_ENABLE_GAPPS:-0}
 MIC_SKIP_SYNC=${MIC_SKIP_SYNC:-0}
 MIC_PREBUILT_SYSTEM_IMAGE=${MIC_PREBUILT_SYSTEM_IMAGE:-}
 MIC_PREBUILT_ANDROID_DIR=${MIC_PREBUILT_ANDROID_DIR:-}
+MIC_LINEAGE_COMPONENTS_DIR=${MIC_LINEAGE_COMPONENTS_DIR:-}
+
+stage_components() {
+  if [ -n "$MIC_LINEAGE_COMPONENTS_DIR" ]; then
+    "$ROOT_DIR/rom/stage-lineage-components.sh" "$MIC_LINEAGE_COMPONENTS_DIR"
+  fi
+}
 
 mkdir -p "$ROOT_DIR/artifacts"
 if [ -n "$MIC_PREBUILT_SYSTEM_IMAGE" ]; then
@@ -18,6 +25,7 @@ if [ -n "$MIC_PREBUILT_SYSTEM_IMAGE" ]; then
     exit 4
   }
   cp "$MIC_PREBUILT_SYSTEM_IMAGE" "$ROOT_DIR/artifacts/mic-androidpc-system.img"
+  stage_components
   printf 'reused prebuilt %s\n' "$ROOT_DIR/artifacts/mic-androidpc-system.img"
   exit 0
 fi
@@ -26,6 +34,7 @@ if [ -n "$MIC_PREBUILT_ANDROID_DIR" ]; then
   prebuilt_image="$MIC_PREBUILT_ANDROID_DIR/system.img"
   test -s "$prebuilt_image" || prebuilt_image="$MIC_PREBUILT_ANDROID_DIR/system-qemu.img"
   cp "$prebuilt_image" "$ROOT_DIR/artifacts/mic-androidpc-system.img"
+  stage_components
   printf 'reused official Android prebuilt %s\n' "$ROOT_DIR/artifacts/mic-androidpc-system.img"
   exit 0
 fi

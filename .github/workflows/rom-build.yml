@@ -23,6 +23,10 @@ on:
         description: "External Android AVD/AOSP package directory on a persistent runner"
         required: false
         default: ""
+      lineage_components_dir:
+        description: "External LineageOS GApps/ARM component directory on a persistent runner"
+        required: false
+        default: ""
 
 jobs:
   build-rom:
@@ -59,6 +63,7 @@ jobs:
           MIC_SKIP_SYNC: ${{ inputs.skip_sync }}
           MIC_PREBUILT_SYSTEM_IMAGE: ${{ inputs.prebuilt_image }}
           MIC_PREBUILT_ANDROID_DIR: ${{ inputs.android_prebuilt_dir }}
+          MIC_LINEAGE_COMPONENTS_DIR: ${{ inputs.lineage_components_dir }}
         run: rom/build-lineage.sh
       - name: Upload system image
         uses: actions/upload-artifact@v4
