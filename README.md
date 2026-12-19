@@ -57,6 +57,19 @@ arcbridge doctor --status
 
 诊断命令输出 JSON。缺少 Waydroid 或不可写目录时返回非零退出码。Wayland 会话和 `update-desktop-database` 只作为可选检查。
 
+文件管理器的拖放代理可以直接传入文件，也可以从标准输入读取路径：
+
+```bash
+arcbridge drop com.example.viewer ~/下载/a.pdf ~/下载/b.pdf
+printf '%s\n' ~/下载/a.pdf | arcbridge drop com.example.viewer --stdin
+```
+
+没有 Android 运行时时，可以用 `--dry-run` 只验证复制和 URI 生成：
+
+```bash
+printf '%s\n' ~/下载/a.pdf | arcbridge drop com.example.viewer --stdin --dry-run
+```
+
 共享目录默认是 `~/.local/share/arc-bridge/Host`。可以通过全局参数 `--shared-dir` 或环境变量 `ARCBRIDGE_SHARED_DIR` 修改。该目录需要由 Waydroid 映射到 Android 的 `Download/Host` 或等价位置。
 
 ## 当前阶段

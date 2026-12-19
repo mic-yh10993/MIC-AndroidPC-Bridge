@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — Stage 5
+
+- Added `drop` for file-manager custom actions and stdin-based file delivery.
+- Added batch opening and dry-run validation without Waydroid.
+- Prevented same-name files from overwriting each other in the shared directory.
+
 ## 0.4.0 — Stage 4
 
 - Added a versioned JSON-lines IME bridge protocol.

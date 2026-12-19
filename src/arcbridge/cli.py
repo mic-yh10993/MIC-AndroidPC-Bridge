@@ -2,11 +2,17 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from pathlib import Path
 
 from .core import Bridge, SharedFiles, WaydroidRuntime
 from .desktop import DesktopApp, DesktopRegistry
 from .doctor import collect, waydroid_status
+
+
+class _NoopRuntime:
+    def launch(self, package: str, uri: str | None = None) -> None:
+        return None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -25,6 +31,12 @@ def build_parser() -> argparse.ArgumentParser:
     open_file = sub.add_parser("open", help="copy a host file and ask an Android app to open it")
     open_file.add_argument("package")
     open_file.add_argument("file", type=Path)
+
+    drop = sub.add_parser("drop", help="receive dropped files and open them in an Android package")
+    drop.add_argument("package")
+    drop.add_argument("files", nargs="*", type=Path)
+    drop.add_argument("--stdin", action="store_true", help="read one file path per line from stdin")
+    drop.add_argument("--dry-run", action="store_true", help="copy and print URIs without launching Android")
 
     register = sub.add_parser("register", help="register an Android package for MIME types")
     _add_desktop_options(register)
@@ -84,6 +96,17 @@ def main(argv: list[str] | None = None) -> int:
     bridge = Bridge(WaydroidRuntime(), SharedFiles(args.shared_dir))
     if args.command == "launch":
         bridge.launch(args.package)
+        return 0
+    if args.command == "drop":
+        files = list(args.files)
+        if args.stdin:
+            files.extend(Path(line.strip()) for line in sys.stdin if line.strip())
+        if not files:
+            raise SystemExit("drop requires files or --stdin")
+        if args.dry_run:
+            bridge = Bridge(_NoopRuntime(), SharedFiles(args.shared_dir))
+        for result in bridge.open_files(args.package, files):
+            print(result.uri)
         return 0
     result = bridge.open_file(args.package, args.file)
     print(result.uri)

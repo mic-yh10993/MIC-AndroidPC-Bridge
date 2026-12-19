@@ -58,6 +58,10 @@ class SharedFiles:
             raise FileNotFoundError(f"not a regular file: {source}")
         self.root.mkdir(parents=True, exist_ok=True)
         target = self.root / source.name
+        counter = 1
+        while target.exists():
+            target = self.root / f"{source.stem} ({counter}){source.suffix}"
+            counter += 1
         shutil.copy2(source, target)
         return target
 
@@ -76,6 +80,11 @@ class Bridge:
         uri = self.shared.uri(shared_path)
         self.runtime.launch(package, uri)
         return OpenResult(source.resolve(), shared_path, uri, package)
+
+    def open_files(self, package: str, sources: list[Path]) -> list[OpenResult]:
+        if not sources:
+            raise ValueError("at least one file is required")
+        return [self.open_file(package, source) for source in sources]
 
     def launch(self, package: str) -> None:
         self.runtime.launch(package)

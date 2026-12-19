@@ -65,6 +65,41 @@ class BridgeTests(unittest.TestCase):
 
             self.assertEqual(runtime.calls, [])
 
+    def test_duplicate_names_are_not_overwritten(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "one" / "report.txt"
+            second = root / "two" / "report.txt"
+            first.parent.mkdir()
+            second.parent.mkdir()
+            first.write_text("first", encoding="utf-8")
+            second.write_text("second", encoding="utf-8")
+            shared = SharedFiles(root / "shared")
+
+            first_copy = shared.copy_in(first)
+            second_copy = shared.copy_in(second)
+
+            self.assertEqual(first_copy.name, "report.txt")
+            self.assertEqual(second_copy.name, "report (1).txt")
+            self.assertEqual(first_copy.read_text(encoding="utf-8"), "first")
+            self.assertEqual(second_copy.read_text(encoding="utf-8"), "second")
+
+    def test_open_files_returns_one_result_per_input(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            sources = []
+            for name in ("a.txt", "b.txt"):
+                source = root / name
+                source.write_text(name, encoding="utf-8")
+                sources.append(source)
+            runtime = FakeRuntime()
+            bridge = Bridge(runtime, SharedFiles(root / "shared"))
+
+            results = bridge.open_files("com.example.editor", sources)
+
+            self.assertEqual(len(results), 2)
+            self.assertEqual(len(runtime.calls), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
