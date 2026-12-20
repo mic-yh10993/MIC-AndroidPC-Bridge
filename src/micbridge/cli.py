@@ -94,6 +94,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=4,
         help="guest CPU count (default: 4)",
     )
+
+    list_packages = sub.add_parser("list-packages", help="list Android packages installed on the guest")
+
+    start = sub.add_parser("start", help="start an Android activity on the guest")
+    start.add_argument("package")
+    start.add_argument("activity")
+
+    install = sub.add_parser("install", help="install an APK on the guest")
+    install.add_argument("apk", type=Path)
+
+    uninstall = sub.add_parser("uninstall", help="uninstall an Android package from the guest")
+    uninstall.add_argument("package")
+
     return parser
 
 
@@ -162,6 +175,22 @@ def main(argv: list[str] | None = None) -> int:
             print(error.stderr or str(error), file=sys.stderr)
             return 1
         print(output)
+        return 0
+    if args.command == "list-packages":
+        bridge = Bridge(MicAndroidRuntime(), SharedFiles(args.shared_dir))
+        print(bridge.adb_list_packages())
+        return 0
+    if args.command == "start":
+        bridge = Bridge(MicAndroidRuntime(), SharedFiles(args.shared_dir))
+        bridge.adb_start_activity(args.package, args.activity)
+        return 0
+    if args.command == "install":
+        bridge = Bridge(MicAndroidRuntime(), SharedFiles(args.shared_dir))
+        bridge.adb_install(args.apk)
+        return 0
+    if args.command == "uninstall":
+        bridge = Bridge(MicAndroidRuntime(), SharedFiles(args.shared_dir))
+        bridge.adb_uninstall(args.package)
         return 0
     if args.command == "register":
         registry = DesktopRegistry(args.desktop_dir)
