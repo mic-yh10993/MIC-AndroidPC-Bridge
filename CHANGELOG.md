@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 — Desktop bridge and guest control bindings
+
+- Added optional KVM/QEMU/adb environment checks to `doctor` command.
+- Added `mic-androidpc-bridge avd-plan` subcommand for QEMU/KVM launch plan generation.
+- Added ADB guest control bindings (`adb_list_packages`, `adb_start_activity`, `adb_install`, `adb_uninstall`) to Rust runtime and Python `Bridge`.
+- Added CLI commands: `list-packages`, `start`, `install`, `uninstall` for Android guest control.
+- Added Wayland surface lifecycle state machine (`SurfaceState`) with strict transition validation.
+- Added `SurfaceManager` multi-surface manager for Wayland window bridge (focus tracking, app_id lookup, close cleanup).
+- Routed `Request::Desktop` events through `SurfaceManager.handle_event()` in Rust runtime control plane.
+- Added Python `micbridge.desktop_event` module: create_surface, configure_surface, close_surface, clipboard_offer, clipboard_data, drop_files clients over Unix socket JSON-lines protocol.
+- Persisted GApps toggle to `~/.config/MIC-AndroidPC-Bridge/settings.json` and synced with runtime on startup.
+- Added IME `send_focus_changed()` and `send_cursor_rect()` convenience methods.
+
 ## 0.8.0 — Runtime control plane and product profiles
 
 - Added the Rust `mic-androidpc-runtime` Unix socket control plane.
