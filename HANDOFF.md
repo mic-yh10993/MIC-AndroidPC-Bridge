@@ -1,12 +1,12 @@
 # MIC-AndroidPC-Bridge 技术交接文档
 
-更新时间：2026-12-19
+更新时间：2026-12-20
 
 仓库：`https://github.com/mic-yh10993/MIC-AndroidPC-Bridge.git`
 
 当前分支：`master`
 
-最新代码提交：`a590cf3`
+最新代码提交：`e542f8e`（已推送到远程）
 
 ## 1. 项目目标
 
@@ -66,9 +66,15 @@ Python CLI 位于 `src/micbridge`，已经实现：
 - `open`：复制宿主文件到共享目录，并生成 `file://` URI。
 - `drop`：批量文件拖放、stdin 输入和 dry-run。
 - `register` / `unregister`：生成和管理 MIME `.desktop` handler。
-- `doctor`：检查宿主配置和运行时连接状态。
-- `settings gapps on|off|status`：持久化 GApps 开关。
+- `doctor`：检查宿主配置和运行时连接状态（新增可选 KVM/QEMU/adb 环境就绪检查）。
+- `settings gapps on|off|status`：持久化 GApps 开关，运行时启动自动同步。
+- `avd-plan`：生成 QEMU/KVM 启动计划，不启动 guest（需 `--avd-package-dir` 或 `--package-dir`）。
+- `list-packages`：通过 ADB 列出 guest 已安装包（需真实 guest 运行）。
+- `start <package> <activity>`：通过 ADB 启动 Android Activity（需真实 guest 运行）。
+- `install <apk>`：通过 ADB 安装 APK（需真实 guest 运行）。
+- `uninstall <package>`：通过 ADB 卸载包（需真实 guest 运行）。
 - 同名文件保护、MIME 类型识别、URI 校验和批量投递。
+- 新增 `micbridge.desktop_event` 模块：Wayland 窗口桥 Python 客户端，支持 create_surface/configure_surface/close_surface/clipboard_offer/clipboard_data/drop_files。
 
 默认共享目录是：
 
@@ -82,11 +88,14 @@ Rust crate 位于 `runtime/`，已经实现：
 
 - Unix socket JSON-lines 服务。
 - `serve`、`launch`、`open`、`stop`、`status`、`configure`。
-- 应用状态追踪和 GApps 状态追踪。
+- `avd-plan`、`avd-start`（含 `--dry-run`）。
+- 应用状态追踪和 GApps 状态追踪（持久化到 `~/.config/MIC-AndroidPC-Bridge/settings.json`，启动自动同步）。
 - DesktopEvent 模型，包括窗口创建、缩放、关闭、剪贴板和文件拖放。
 - 文件 URI、MIME、窗口尺寸和应用 ID 校验。
 - guest 配置目录创建和启动计划生成。
 - components manifest 校验。
+- **新增**：`SurfaceManager` 多 Wayland surface 管理器，支持表面创建、焦点追踪、按 app_id 查找、关闭清理。
+- **新增**：`Request::Desktop` 事件路由到 `SurfaceManager.handle_event()`。
 
 当前 runtime 的应用 `launch` 仍然是状态控制面操作。它还没有连接 Android ActivityManager。
 
@@ -204,15 +213,22 @@ Rust `launch` 目前只更新运行时状态。尚未实现：
 - package 安装、卸载和版本管理。
 - 应用进程 PID 和崩溃状态追踪。
 
-### 4.3 Wayland 窗口桥尚未完成
+### 4.3 Wayland 窗口桥部分完成
 
-当前 DesktopEvent 是协议模型和校验层。尚未实现：
+已完成协议模型与校验层，以及 Rust 侧多 Surface 管理器：
 
-- Wayland surface 创建。
-- Android surface 到 Linux 窗口的实际显示。
+- `DesktopEvent` 枚举（CreateSurface/ConfigureSurface/CloseSurface/ClipboardOffer/ClipboardData/DropFiles）+ `validate()` 校验。
+- `SurfaceState` 生命周期状态机（Created/Configured/Visible/Focused/Blurred/Closed）与严格状态转移校验。
+- `SurfaceManager` 多 surface 管理器：表面创建、焦点追踪、按 app_id 查找、关闭清理。
+- `Request::Desktop` 事件路由到 `SurfaceManager.handle_event()`。
+- Python `micbridge.desktop_event` 模块：create_surface/configure_surface/close_surface/clipboard_offer/clipboard_data/drop_files 客户端，Unix socket JSON-lines 通信。
+
+尚未完成：
+
+- 真实 Wayland surface 到 Linux 窗口的显示（需 Wayland 合成器集成）。
+- Android surface 到 Linux 窗口的实际同步。
 - 窗口移动、缩放和关闭的真实同步。
 - GPU 加速和 buffer 导入。
-- 多窗口生命周期。
 
 ### 4.4 共享目录 guest 侧挂载尚未完成
 
@@ -273,9 +289,9 @@ Runtime smoke：success
 
 本地已验证：
 
-- Python 单元测试。
-- Rust 13 个单元测试。
-- Rust debug/release 构建。
+- Python 单元测试 28 个全部通过（含 doctor 可选环境检查、avd-plan 委派、ADB 委派、IME focus/cursor 发送、桌面事件客户端）。
+- Rust 单元测试（surface 状态机、多 surface 管理器、ID 不匹配拒绝等）。
+- Rust 静态语法检查（括号/引号/方括号配对平衡，`cargo` 不在本地可用，CI 负责构建）。
 - guest-plan。
 - avd-plan。
 - avd-start dry-run。
