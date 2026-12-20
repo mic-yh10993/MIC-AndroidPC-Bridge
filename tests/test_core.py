@@ -29,6 +29,19 @@ class FakeRuntime:
         )
         return '{"images": {"system": "/path/system.img"}}'
 
+    def adb_list_packages(self) -> str:
+        self.calls.append(("adb-list-packages",))
+        return "package:com.example.editor\npackage:com.example.viewer"
+
+    def adb_start_activity(self, package: str, activity: str) -> None:
+        self.calls.append(("adb-start-activity", package, activity))
+
+    def adb_install(self, apk_path: Path) -> None:
+        self.calls.append(("adb-install", str(apk_path)))
+
+    def adb_uninstall(self, package: str) -> None:
+        self.calls.append(("adb-uninstall", package))
+
 
 class BridgeTests(unittest.TestCase):
     @patch("micbridge.core.subprocess.run")
@@ -175,6 +188,27 @@ class BridgeTests(unittest.TestCase):
             capture_output=True,
             text=True,
             check=True,
+        )
+
+    def test_bridge_adb_delegates_to_runtime(self):
+        runtime = FakeRuntime()
+        bridge = Bridge(runtime, SharedFiles(Path("/tmp/shared")))
+
+        packages = bridge.adb_list_packages()
+        self.assertEqual(packages, "package:com.example.editor\npackage:com.example.viewer")
+
+        bridge.adb_start_activity("com.example.editor", ".MainActivity")
+        bridge.adb_install(Path("/tmp/app.apk"))
+        bridge.adb_uninstall("com.example.editor")
+
+        self.assertEqual(
+            runtime.calls[-4:],
+            [
+                ("adb-list-packages",),
+                ("adb-start-activity", "com.example.editor", ".MainActivity"),
+                ("adb-install", "/tmp/app.apk"),
+                ("adb-uninstall", "com.example.editor"),
+            ],
         )
 
 

@@ -10,6 +10,19 @@ from urllib.parse import quote
 
 class Runtime(Protocol):
     def launch(self, package: str, uri: str | None = None) -> None: ...
+    def avd_plan(
+        self,
+        package_dir: Path,
+        qemu: str,
+        data_dir: Path,
+        shared_dir: Path,
+        memory_mb: int,
+        cpus: int,
+    ) -> str: ...
+    def adb_list_packages(self) -> str: ...
+    def adb_start_activity(self, package: str, activity: str) -> None: ...
+    def adb_install(self, apk_path: Path) -> None: ...
+    def adb_uninstall(self, package: str) -> None: ...
 
 
 class MicAndroidRuntime:
@@ -60,6 +73,35 @@ class MicAndroidRuntime:
         ]
         result = subprocess.run(command, capture_output=True, text=True, check=True)
         return result.stdout.strip()
+
+    def adb_serial(self) -> str:
+        """Return the ADB serial used to reach the Android guest."""
+        return "127.0.0.1:5555"
+
+    def adb_command(self, args: list[str]) -> subprocess.CompletedProcess:
+        """Run an adb command against the guest serial."""
+        return subprocess.run(
+            ["adb", "-s", self.adb_serial(), *args],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+    def adb_list_packages(self) -> str:
+        """List installed Android package names on the guest."""
+        return self.adb_command(["shell", "pm", "list", "packages"]).stdout.strip()
+
+    def adb_start_activity(self, package: str, activity: str) -> None:
+        """Start an Android activity on the guest."""
+        self.adb_command(["shell", "am", "start", "-n", f"{package}/{activity}"])
+
+    def adb_install(self, apk_path: Path) -> None:
+        """Install an APK on the guest."""
+        self.adb_command(["install", str(apk_path)])
+
+    def adb_uninstall(self, package: str) -> None:
+        """Uninstall an Android package from the guest."""
+        self.adb_command(["uninstall", package])
 
 
 @dataclass(frozen=True)
@@ -123,3 +165,15 @@ class Bridge:
         cpus: int,
     ) -> str:
         return self.runtime.avd_plan(package_dir, qemu, data_dir, shared_dir, memory_mb, cpus)
+
+    def adb_list_packages(self) -> str:
+        return self.runtime.adb_list_packages()
+
+    def adb_start_activity(self, package: str, activity: str) -> None:
+        self.runtime.adb_start_activity(package, activity)
+
+    def adb_install(self, apk_path: Path) -> None:
+        self.runtime.adb_install(apk_path)
+
+    def adb_uninstall(self, package: str) -> None:
+        self.runtime.adb_uninstall(package)
