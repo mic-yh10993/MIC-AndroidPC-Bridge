@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Surface lifecycle states tracked by the Wayland window bridge.
 ///
@@ -257,6 +258,7 @@ mod tests {
         .is_err());
     }
 
+    #[test]
     fn surface_lifecycle_transitions_are_ordered() {
         let mut surface = Surface::new(
             SurfaceId(1),
@@ -295,6 +297,7 @@ mod tests {
         assert!(surface.state.is_terminal());
     }
 
+    #[test]
     fn closed_surface_rejects_further_events() {
         let mut surface = Surface::new(
             SurfaceId(1),
@@ -319,6 +322,7 @@ mod tests {
             .is_err());
     }
 
+    #[test]
     fn id_mismatch_is_rejected() {
         let mut surface = Surface::new(
             SurfaceId(1),
@@ -334,5 +338,255 @@ mod tests {
                 height: 100,
             })
             .is_err());
+    }
+
+    #[test]
+    fn manager_tracks_multiple_surfaces_and_focus() {
+        let mut manager = SurfaceManager::new();
+        manager
+            .handle_event(DesktopEvent::CreateSurface {
+                id: SurfaceId(1),
+                app_id: "com.example.editor".into(),
+                title: "Editor".into(),
+                width: 1024,
+                height: 768,
+            })
+            .unwrap();
+        manager
+            .handle_event(DesktopEvent::CreateSurface {
+                id: SurfaceId(2),
+                app_id: "com.example.viewer".into(),
+                title: "Viewer".into(),
+                width: 800,
+                height: 600,
+            })
+            .unwrap();
+
+        assert_eq!(manager.surface_count(), 2);
+        assert!(manager.get(SurfaceId(1)).is_some());
+        assert!(manager.get(SurfaceId(2)).is_some());
+        assert_eq!(manager.focused_surface_id(), None);
+
+        manager.set_focused(SurfaceId(1), true);
+        assert_eq!(manager.focused_surface_id(), Some(SurfaceId(1)));
+
+        manager.set_focused(SurfaceId(1), false);
+        manager.set_focused(SurfaceId(2), true);
+        assert_eq!(manager.focused_surface_id(), Some(SurfaceId(2)));
+    }
+
+    #[test]
+    fn manager_close_removes_surface() {
+        let mut manager = SurfaceManager::new();
+        manager
+            .handle_event(DesktopEvent::CreateSurface {
+                id: SurfaceId(1),
+                app_id: "com.example.editor".into(),
+                title: "Editor".into(),
+                width: 1024,
+                height: 768,
+            })
+            .unwrap();
+        assert_eq!(manager.surface_count(), 1);
+
+        manager
+            .handle_event(DesktopEvent::CloseSurface { id: SurfaceId(1) })
+            .unwrap();
+        assert_eq!(manager.surface_count(), 0);
+        assert!(manager.get(SurfaceId(1)).is_none());
+        assert_eq!(manager.focused_surface_id(), None);
+    }
+
+    #[test]
+    fn manager_events_by_app_id() {
+        let mut manager = SurfaceManager::new();
+        manager
+            .handle_event(DesktopEvent::CreateSurface {
+                id: SurfaceId(1),
+                app_id: "com.example.editor".into(),
+                title: "Editor".into(),
+                width: 1024,
+                height: 768,
+            })
+            .unwrap();
+        manager
+            .handle_event(DesktopEvent::CreateSurface {
+                id: SurfaceId(2),
+                app_id: "com.example.editor".into(),
+                title: "Editor Window 2".into(),
+                width: 800,
+                height: 600,
+            })
+            .unwrap();
+
+        let editor_surfaces = manager.surfaces_by_app("com.example.editor");
+        assert_eq!(editor_surfaces.len(), 2);
+    }
+
+    /// Manages multiple Wayland surfaces for Android guest windows.
+    ///
+    /// Each Android Activity maps to one independent Wayland toplevel surface.
+    /// The bridge keeps focus state and provides lookup by app_id for the
+    /// desktop shell integration.
+    #[derive(Debug, Clone, Default)]
+    pub struct SurfaceManager {
+        surfaces: BTreeMap<SurfaceId, Surface>,
+        focused_id: Option<SurfaceId>,
+        next_id: u64,
+    }
+
+    impl SurfaceManager {
+        pub fn new() -> Self {
+            Self {
+                surfaces: BTreeMap::new(),
+                focused_id: None,
+                next_id: 1,
+            }
+        }
+
+        pub fn surface_count(&self) -> usize {
+            self.surfaces.len()
+        }
+
+        pub fn get(&self, id: SurfaceId) -> Option<&Surface> {
+            self.surfaces.get(&id)
+        }
+
+        pub fn get_mut(&mut self, id: SurfaceId) -> Option<&mut Surface> {
+            self.surfaces.get_mut(&id)
+        }
+
+        pub fn focused_surface_id(&self) -> Option<SurfaceId> {
+            self.focused_id
+        }
+
+        pub fn surfaces_by_app(&self, app_id: &str) -> Vec<&Surface> {
+            self.surfaces
+                .values()
+                .filter(|s| s.app_id == app_id)
+                .collect()
+        }
+
+        pub fn handle_event(&mut self, event: DesktopEvent) -> Result<SurfaceState, String> {
+            match &event {
+                DesktopEvent::CreateSurface { id, .. } => {
+                    if self.surfaces.contains_key(id) {
+                        return Err(format!("surface {} already exists", id.0));
+                    }
+                    let surface = Surface::new(
+                        *id,
+                        event.app_id().unwrap_or_default(),
+                        event.title().unwrap_or_default(),
+                        event.width().unwrap_or(0),
+                        event.height().unwrap_or(0),
+                    );
+                    self.surfaces.insert(*id, surface);
+                    Ok(SurfaceState::Created)
+                }
+                _ => {
+                    let id = event.surface_id().ok_or("event has no surface id")?;
+                    let surface = self
+                        .surfaces
+                        .get_mut(&id)
+                        .ok_or_else(|| format!("surface {} not found", id.0))?;
+                    let new_state = surface.transition(&event)?;
+                    match &event {
+                        DesktopEvent::CloseSurface { .. } => {
+                            self.surfaces.remove(&id);
+                            if self.focused_id == Some(id) {
+                                self.focused_id = None;
+                            }
+                        }
+                        DesktopEvent::ConfigureSurface { .. } => {}
+                        DesktopEvent::CreateSurface { .. } => unreachable!(),
+                        DesktopEvent::ClipboardOffer { ..}
+                        | DesktopEvent::ClipboardData { ..}
+                        | DesktopEvent::DropFiles { ..} => {}
+                    }
+                    Ok(new_state)
+                }
+            }
+        }
+
+        pub fn set_focused(&mut self, id: SurfaceId, focused: bool) -> Result<(), String> {
+            if !self.surfaces.contains_key(&id) {
+                return Err(format!("surface {} not found", id.0));
+            }
+            if focused {
+                self.focused_id = Some(id);
+                if let Some(surface) = self.surfaces.get_mut(&id) {
+                    surface.set_focused(true);
+                }
+            } else if self.focused_id == Some(id) {
+                if let Some(surface) = self.surfaces.get_mut(&id) {
+                    surface.set_focused(false);
+                }
+                self.focused_id = None;
+            }
+            Ok(())
+        }
+
+        pub fn create_surface(
+            &mut self,
+            app_id: String,
+            title: String,
+            width: u32,
+            height: u32,
+        ) -> SurfaceId {
+            let id = SurfaceId(self.next_id);
+            self.next_id += 1;
+            let surface = Surface::new(id, app_id, title, width, height);
+            self.surfaces.insert(id, surface);
+            id
+        }
+    }
+
+    trait DesktopEventExt {
+        fn app_id(&self) -> Option<&str>;
+        fn title(&self) -> Option<&str>;
+        fn width(&self) -> Option<u32>;
+        fn height(&self) -> Option<u32>;
+        fn surface_id(&self) -> Option<SurfaceId>;
+    }
+
+    impl DesktopEventExt for DesktopEvent {
+        fn app_id(&self) -> Option<&str> {
+            match self {
+                DesktopEvent::CreateSurface { app_id, .. } => Some(app_id),
+                _ => None,
+            }
+        }
+
+        fn title(&self) -> Option<&str> {
+            match self {
+                DesktopEvent::CreateSurface { title, .. } => Some(title),
+                _ => None,
+            }
+        }
+
+        fn width(&self) -> Option<u32> {
+            match self {
+                DesktopEvent::CreateSurface { width, .. }
+                | DesktopEvent::ConfigureSurface { width, .. } => Some(*width),
+                _ => None,
+            }
+        }
+
+        fn height(&self) -> Option<u32> {
+            match self {
+                DesktopEvent::CreateSurface { height, .. }
+                | DesktopEvent::ConfigureSurface { height, .. } => Some(*height),
+                _ => None,
+            }
+        }
+
+        fn surface_id(&self) -> Option<SurfaceId> {
+            match self {
+                DesktopEvent::CreateSurface { id, .. }
+                | DesktopEvent::ConfigureSurface { id, .. }
+                | DesktopEvent::CloseSurface { id, .. } => Some(*id),
+                _ => None,
+            }
+        }
     }
 }
