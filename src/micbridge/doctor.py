@@ -60,6 +60,14 @@ def collect(shared_dir: Path) -> DoctorReport:
             _can_create(Path("~/.local/share/applications")),
             str(Path("~/.local/share/applications").expanduser()),
         ),
+        _command_check("qemu-system-x86_64", "qemu-system-x86_64", required=False),
+        _command_check("adb", "adb", required=False),
+        Check(
+            "kvm device",
+            Path("/dev/kvm").exists() and os.access("/dev/kvm", os.R_OK | os.W_OK),
+            "/dev/kvm",
+            required=False,
+        ),
     ]
     return DoctorReport(tuple(checks))
 
