@@ -1,5 +1,29 @@
 use serde::{Deserialize, Serialize};
 
+/// Surface lifecycle states tracked by the Wayland window bridge.
+///
+/// Transitions are strictly ordered:
+///   Created -> Configured -> Visible -> Focused
+///   Focused -> Blurred -> Focused
+///   any -> Closed (terminal)
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub enum SurfaceState {
+    #[default]
+    Created,
+    Configured,
+    Visible,
+    Focused,
+    Blurred,
+    Closed,
+}
+
+impl SurfaceState {
+    /// Returns true if this state is terminal.
+    pub fn is_terminal(self) -> bool {
+        self == SurfaceState::Closed
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SurfaceId(pub u64);
 
@@ -12,6 +36,91 @@ pub struct Surface {
     pub height: u32,
     pub visible: bool,
     pub focused: bool,
+    pub state: SurfaceState,
+}
+
+impl Surface {
+    pub fn new(id: SurfaceId, app_id: String, title: String, width: u32, height: u32) -> Self {
+        Self {
+            id,
+            app_id,
+            title,
+            width,
+            height,
+            visible: false,
+            focused: false,
+            state: SurfaceState::Created,
+        }
+    }
+
+    /// Applies a DesktopEvent to this surface, returning the new SurfaceState.
+    /// Returns an error if the event is invalid for the current state.
+    pub fn transition(&mut self, event: &DesktopEvent) -> Result<SurfaceState, String> {
+        match event {
+            DesktopEvent::CreateSurface { id, width, height, .. } => {
+                if self.id != *id {
+                    return Err(format!("surface id mismatch: expected {}, got {}", self.id, id));
+                }
+                if self.state != SurfaceState::Created {
+                    return Err("surface already created".into());
+                }
+                self.state = SurfaceState::Configured;
+                self.width = *width;
+                self.height = *height;
+                Ok(self.state)
+            }
+            DesktopEvent::ConfigureSurface { id, width, height, .. } => {
+                if self.id != *id {
+                    return Err(format!("surface id mismatch: expected {}, got {}", self.id, id));
+                }
+                if self.state == SurfaceState::Closed {
+                    return Err("cannot configure a closed surface".into());
+                }
+                self.state = SurfaceState::Configured;
+                self.width = *width;
+                self.height = *height;
+                Ok(self.state)
+            }
+            DesktopEvent::CloseSurface { id, .. } => {
+                if self.id != *id {
+                    return Err(format!("surface id mismatch: expected {}, got {}", self.id, id));
+                }
+                self.state = SurfaceState::Closed;
+                self.visible = false;
+                self.focused = false;
+                Ok(self.state)
+            }
+            DesktopEvent::ClipboardOffer { .. }
+            | DesktopEvent::ClipboardData { .. }
+            | DesktopEvent::DropFiles { .. } => {
+                if self.state == SurfaceState::Closed {
+                    return Err("cannot accept clipboard/drop events on a closed surface".into());
+                }
+                Ok(self.state)
+            }
+        }
+    }
+
+    /// Marks the surface visible (mapped to the Wayland compositor).
+    pub fn set_visible(&mut self, visible: bool) {
+        self.visible = visible;
+        if visible && self.state == SurfaceState::Configured {
+            self.state = SurfaceState::Visible;
+        } else if !visible && self.state == SurfaceState::Visible {
+            self.state = SurfaceState::Configured;
+        }
+    }
+
+    /// Marks the surface focused or blurred.
+    pub fn set_focused(&mut self, focused: bool) {
+        self.focused = focused;
+        match (focused, self.state) {
+            (true, SurfaceState::Visible) => self.state = SurfaceState::Focused,
+            (true, SurfaceState::Blurred) => self.state = SurfaceState::Focused,
+            (false, SurfaceState::Focused) => self.state = SurfaceState::Blurred,
+            _ => {}
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -146,5 +255,84 @@ mod tests {
         }
         .validate()
         .is_err());
+    }
+
+    fn surface_lifecycle_transitions_are_ordered() {
+        let mut surface = Surface::new(
+            SurfaceId(1),
+            "com.example.editor".into(),
+            "Editor".into(),
+            1024,
+            768,
+        );
+        assert_eq!(surface.state, SurfaceState::Created);
+
+        surface
+            .transition(&DesktopEvent::ConfigureSurface {
+                id: SurfaceId(1),
+                width: 1280,
+                height: 720,
+            })
+            .unwrap();
+        assert_eq!(surface.state, SurfaceState::Configured);
+
+        surface.set_visible(true);
+        assert_eq!(surface.state, SurfaceState::Visible);
+
+        surface.set_focused(true);
+        assert_eq!(surface.state, SurfaceState::Focused);
+
+        surface.set_focused(false);
+        assert_eq!(surface.state, SurfaceState::Blurred);
+
+        surface.set_focused(true);
+        assert_eq!(surface.state, SurfaceState::Focused);
+
+        surface
+            .transition(&DesktopEvent::CloseSurface { id: SurfaceId(1) })
+            .unwrap();
+        assert_eq!(surface.state, SurfaceState::Closed);
+        assert!(surface.state.is_terminal());
+    }
+
+    fn closed_surface_rejects_further_events() {
+        let mut surface = Surface::new(
+            SurfaceId(1),
+            "com.example.editor".into(),
+            "Editor".into(),
+            1024,
+            768,
+        );
+        surface
+            .transition(&DesktopEvent::CloseSurface { id: SurfaceId(1) })
+            .unwrap();
+
+        assert!(surface
+            .transition(&DesktopEvent::ConfigureSurface {
+                id: SurfaceId(1),
+                width: 100,
+                height: 100,
+            })
+            .is_err());
+        assert!(surface
+            .transition(&DesktopEvent::CloseSurface { id: SurfaceId(1) })
+            .is_err());
+    }
+
+    fn id_mismatch_is_rejected() {
+        let mut surface = Surface::new(
+            SurfaceId(1),
+            "com.example.editor".into(),
+            "Editor".into(),
+            1024,
+            768,
+        );
+        assert!(surface
+            .transition(&DesktopEvent::ConfigureSurface {
+                id: SurfaceId(2),
+                width: 100,
+                height: 100,
+            })
+            .is_err());
     }
 }
