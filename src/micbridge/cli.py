@@ -154,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
                 package_dir=package_dir,
                 qemu=args.qemu,
                 data_dir=args.data_dir,
-                shared_dir=shared_dir,
+                shared_dir=args.shared_dir,
                 memory_mb=args.memory_mb,
                 cpus=args.cpus,
             )
