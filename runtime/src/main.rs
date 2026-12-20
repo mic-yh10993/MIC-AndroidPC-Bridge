@@ -117,7 +117,7 @@ impl RuntimeState {
                     },
                     Err(message) => Response::Error { message },
                 }
-            },
+            }
             Request::Status => Response::Status {
                 apps: self.apps.values().cloned().collect(),
                 gapps_enabled: self.gapps_enabled,
@@ -164,7 +164,10 @@ fn load_gapps_from_file() -> bool {
     match settings_file_path() {
         Ok(path) if path.exists() => match fs::read_to_string(&path) {
             Ok(content) => match serde_json::from_str::<serde_json::Value>(&content) {
-                Ok(value) => value.get("gapps_enabled").and_then(|v| v.as_bool()).unwrap_or(false),
+                Ok(value) => value
+                    .get("gapps_enabled")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false),
                 Err(_) => false,
             },
             Err(_) => false,

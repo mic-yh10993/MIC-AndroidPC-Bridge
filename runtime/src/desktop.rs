@@ -58,9 +58,14 @@ impl Surface {
     /// Returns an error if the event is invalid for the current state.
     pub fn transition(&mut self, event: &DesktopEvent) -> Result<SurfaceState, String> {
         match event {
-            DesktopEvent::CreateSurface { id, width, height, .. } => {
+            DesktopEvent::CreateSurface {
+                id, width, height, ..
+            } => {
                 if self.id != *id {
-                    return Err(format!("surface id mismatch: expected {}, got {}", self.id, id));
+                    return Err(format!(
+                        "surface id mismatch: expected {}, got {}",
+                        self.id, id
+                    ));
                 }
                 if self.state != SurfaceState::Created {
                     return Err("surface already created".into());
@@ -70,9 +75,14 @@ impl Surface {
                 self.height = *height;
                 Ok(self.state)
             }
-            DesktopEvent::ConfigureSurface { id, width, height, .. } => {
+            DesktopEvent::ConfigureSurface {
+                id, width, height, ..
+            } => {
                 if self.id != *id {
-                    return Err(format!("surface id mismatch: expected {}, got {}", self.id, id));
+                    return Err(format!(
+                        "surface id mismatch: expected {}, got {}",
+                        self.id, id
+                    ));
                 }
                 if self.state == SurfaceState::Closed {
                     return Err("cannot configure a closed surface".into());
@@ -84,7 +94,10 @@ impl Surface {
             }
             DesktopEvent::CloseSurface { id, .. } => {
                 if self.id != *id {
-                    return Err(format!("surface id mismatch: expected {}, got {}", self.id, id));
+                    return Err(format!(
+                        "surface id mismatch: expected {}, got {}",
+                        self.id, id
+                    ));
                 }
                 self.state = SurfaceState::Closed;
                 self.visible = false;
@@ -499,9 +512,9 @@ mod tests {
                         }
                         DesktopEvent::ConfigureSurface { .. } => {}
                         DesktopEvent::CreateSurface { .. } => unreachable!(),
-                        DesktopEvent::ClipboardOffer { ..}
-                        | DesktopEvent::ClipboardData { ..}
-                        | DesktopEvent::DropFiles { ..} => {}
+                        DesktopEvent::ClipboardOffer { .. }
+                        | DesktopEvent::ClipboardData { .. }
+                        | DesktopEvent::DropFiles { .. } => {}
                     }
                     Ok(new_state)
                 }
