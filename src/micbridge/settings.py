@@ -5,6 +5,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
+SETTINGS_DIR = Path("~/.config/MIC-AndroidPC-Bridge").expanduser()
+SETTINGS_FILE = SETTINGS_DIR / "settings.json"
+
+
 @dataclass
 class Settings:
     gapps_enabled: bool = False
@@ -12,7 +16,7 @@ class Settings:
 
 class SettingsStore:
     def __init__(self, path: Path | None = None) -> None:
-        self.path = (path or Path("~/.config/MIC-AndroidPC-Bridge/settings.json")).expanduser()
+        self.path = (path or SETTINGS_FILE).expanduser()
 
     def load(self) -> Settings:
         if not self.path.exists():
@@ -37,3 +41,11 @@ class SettingsStore:
         settings = self.load()
         settings.gapps_enabled = enabled
         return self.save(settings)
+
+    @staticmethod
+    def load_path() -> Path:
+        return SETTINGS_FILE
+
+    @staticmethod
+    def settings_dir() -> Path:
+        return SETTINGS_DIR

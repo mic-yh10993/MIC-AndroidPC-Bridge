@@ -7,6 +7,8 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+const SETTINGS_FILE: &str = "~/.config/MIC-AndroidPC-Bridge/settings.json";
+
 mod avd;
 mod desktop;
 mod guest;
@@ -94,6 +96,11 @@ impl RuntimeState {
             }
             Request::Configure { gapps_enabled } => {
                 self.gapps_enabled = gapps_enabled;
+                if let Err(error) = persist_gapps(gapps_enabled) {
+                    return Response::Error {
+                        message: format!("failed to persist gapps setting: {error}"),
+                    };
+                }
                 Response::Ok {
                     message: format!(
                         "gapps {}",
@@ -135,6 +142,44 @@ fn valid_package(package: &str) -> bool {
         })
 }
 
+fn settings_file_path() -> Result<PathBuf, String> {
+    let expanded = if SETTINGS_FILE.starts_with("~/") {
+        match env::var("HOME") {
+            Ok(home) => format!("{}/{}", home, &SETTINGS_FILE[2..]),
+            Err(_) => SETTINGS_FILE.to_string(),
+        }
+    } else {
+        SETTINGS_FILE.to_string()
+    };
+    expanded
+        .parse::<PathBuf>()
+        .map_err(|error| format!("invalid settings path: {error}"))
+}
+
+fn load_gapps_from_file() -> bool {
+    match settings_file_path() {
+        Ok(path) if path.exists() => match fs::read_to_string(&path) {
+            Ok(content) => match serde_json::from_str::<serde_json::Value>(&content) {
+                Ok(value) => value.get("gapps_enabled").and_then(|v| v.as_bool()).unwrap_or(false),
+                Err(_) => false,
+            },
+            Err(_) => false,
+        },
+        _ => false,
+    }
+}
+
+fn persist_gapps(enabled: bool) -> Result<(), String> {
+    let path = settings_file_path()?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("create settings dir: {e}"))?;
+    }
+    let content = serde_json::to_string(&serde_json::json!({ "gapps_enabled": enabled }))
+        .map_err(|e| format!("serialize settings: {e}"))?;
+    fs::write(&path, format!("{content}\n")).map_err(|e| format!("write settings: {e}"))?;
+    Ok(())
+}
+
 fn socket_path() -> PathBuf {
     if let Ok(path) = env::var("MIC_ANDROIDPC_RUNTIME_SOCKET") {
         return PathBuf::from(path);
@@ -157,7 +202,10 @@ fn serve(path: &Path) -> std::io::Result<()> {
         fs::create_dir_all(parent)?;
     }
     let listener = UnixListener::bind(path)?;
-    let mut state = RuntimeState::default();
+    let mut state = RuntimeState {
+        gapps_enabled: load_gapps_from_file(),
+        ..Default::default()
+    };
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => handle_stream(stream, &mut state),
