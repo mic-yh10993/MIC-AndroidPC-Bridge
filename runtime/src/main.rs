@@ -50,6 +50,7 @@ struct AppState {
 struct RuntimeState {
     apps: BTreeMap<String, AppState>,
     gapps_enabled: bool,
+    surface_manager: desktop::SurfaceManager,
 }
 
 impl RuntimeState {
@@ -108,11 +109,14 @@ impl RuntimeState {
                     ),
                 }
             }
-            Request::Desktop { event } => match event.validate() {
-                Ok(()) => Response::Ok {
-                    message: "desktop event accepted".to_string(),
-                },
-                Err(message) => Response::Error { message },
+            Request::Desktop { event } => {
+                let new_state = self.surface_manager.handle_event(event.clone());
+                match new_state {
+                    Ok(state) => Response::Ok {
+                        message: format!("desktop event accepted: {:?}", state),
+                    },
+                    Err(message) => Response::Error { message },
+                }
             },
             Request::Status => Response::Status {
                 apps: self.apps.values().cloned().collect(),
