@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,6 +14,20 @@ class FakeRuntime:
 
     def launch(self, package: str, uri: str | None = None) -> None:
         self.calls.append((package, uri))
+
+    def avd_plan(
+        self,
+        package_dir: Path,
+        qemu: str,
+        data_dir: Path,
+        shared_dir: Path,
+        memory_mb: int,
+        cpus: int,
+    ) -> str:
+        self.calls.append(
+            ("avd-plan", str(package_dir), qemu, str(data_dir), str(shared_dir), memory_mb, cpus)
+        )
+        return '{"images": {"system": "/path/system.img"}}'
 
 
 class BridgeTests(unittest.TestCase):
@@ -95,6 +110,72 @@ class BridgeTests(unittest.TestCase):
 
             self.assertEqual(len(results), 2)
             self.assertEqual(len(runtime.calls), 2)
+
+    def test_avd_plan_delegates_to_runtime(self):
+        runtime = FakeRuntime()
+        bridge = Bridge(runtime, SharedFiles(Path("/tmp/shared")))
+
+        output = bridge.avd_plan(
+            package_dir=Path("/path/to/avd"),
+            qemu="/usr/bin/qemu-system-x86_64",
+            data_dir=Path("/tmp/data"),
+            shared_dir=Path("/tmp/shared"),
+            memory_mb=4096,
+            cpus=4,
+        )
+
+        self.assertEqual(output, '{"images": {"system": "/path/system.img"}}')
+        self.assertEqual(
+            runtime.calls,
+            [
+                (
+                    "avd-plan",
+                    "/path/to/avd",
+                    "/usr/bin/qemu-system-x86_64",
+                    "/tmp/data",
+                    "/tmp/shared",
+                    4096,
+                    4,
+                )
+            ],
+        )
+
+    @patch("micbridge.core.subprocess.run")
+    def test_mic_android_runtime_avd_plan_invokes_subprocess(self, run):
+        run.return_value.stdout = '{"ok": true}'
+        from micbridge.core import MicAndroidRuntime
+
+        runtime = MicAndroidRuntime(executable="mic-androidpc-runtime")
+        runtime.avd_plan(
+            package_dir=Path("/path/to/avd"),
+            qemu="/usr/bin/qemu-system-x86_64",
+            data_dir=Path("/tmp/data"),
+            shared_dir=Path("/tmp/shared"),
+            memory_mb=2048,
+            cpus=2,
+        )
+
+        run.assert_called_once_with(
+            [
+                "mic-androidpc-runtime",
+                "avd-plan",
+                "--package-dir",
+                "/path/to/avd",
+                "--qemu",
+                "/usr/bin/qemu-system-x86_64",
+                "--data-dir",
+                "/tmp/data",
+                "--shared-dir",
+                "/tmp/shared",
+                "--memory-mb",
+                "2048",
+                "--cpus",
+                "2",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
 
 
 if __name__ == "__main__":

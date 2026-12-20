@@ -32,6 +32,35 @@ class MicAndroidRuntime:
             check=True,
         )
 
+    def avd_plan(
+        self,
+        package_dir: Path,
+        qemu: str,
+        data_dir: Path,
+        shared_dir: Path,
+        memory_mb: int,
+        cpus: int,
+    ) -> str:
+        """Generate a QEMU/KVM launch plan for an AVD package without starting it."""
+        command = [
+            self.executable,
+            "avd-plan",
+            "--package-dir",
+            str(package_dir),
+            "--qemu",
+            qemu,
+            "--data-dir",
+            str(data_dir),
+            "--shared-dir",
+            str(shared_dir),
+            "--memory-mb",
+            str(memory_mb),
+            "--cpus",
+            str(cpus),
+        ]
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        return result.stdout.strip()
+
 
 @dataclass(frozen=True)
 class OpenResult:
@@ -83,3 +112,14 @@ class Bridge:
 
     def launch(self, package: str) -> None:
         self.runtime.launch(package)
+
+    def avd_plan(
+        self,
+        package_dir: Path,
+        qemu: str,
+        data_dir: Path,
+        shared_dir: Path,
+        memory_mb: int,
+        cpus: int,
+    ) -> str:
+        return self.runtime.avd_plan(package_dir, qemu, data_dir, shared_dir, memory_mb, cpus)

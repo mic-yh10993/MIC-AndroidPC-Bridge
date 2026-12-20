@@ -25,6 +25,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path(os.environ.get("ARCBRIDGE_SHARED_DIR", "~/.local/share/MIC-AndroidPC-Bridge/Host")),
         help="directory visible to Android (default: ~/.local/share/MIC-AndroidPC-Bridge/Host)",
     )
+    parser.add_argument(
+        "--avd-package-dir",
+        type=Path,
+        default=Path(os.environ.get("MIC_AVD_PACKAGE_DIR", "")),
+        help="directory containing official AVD/AOSP x86_64 system images",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     launch = sub.add_parser("launch", help="launch an Android package")
@@ -56,6 +62,38 @@ def build_parser() -> argparse.ArgumentParser:
     gapps = settings_sub.add_parser("gapps", help="control optional Google Apps integration")
     gapps.add_argument("action", choices=("on", "off", "status"))
     gapps.add_argument("--file", type=Path, help="override settings file for testing")
+
+    avd_plan = sub.add_parser("avd-plan", help="generate QEMU/KVM launch plan for an AVD package")
+    avd_plan.add_argument(
+        "package_dir",
+        type=Path,
+        nargs="?",
+        default=None,
+        help="directory containing official AVD/AOSP x86_64 system images",
+    )
+    avd_plan.add_argument(
+        "--qemu",
+        default="qemu-system-x86_64",
+        help="path to QEMU executable (default: qemu-system-x86_64)",
+    )
+    avd_plan.add_argument(
+        "--data-dir",
+        type=Path,
+        default=Path("~/.local/share/MIC-AndroidPC-Bridge/Data"),
+        help="AVD data directory (default: ~/.local/share/MIC-AndroidPC-Bridge/Data)",
+    )
+    avd_plan.add_argument(
+        "--memory-mb",
+        type=int,
+        default=4096,
+        help="guest memory in MB (default: 4096)",
+    )
+    avd_plan.add_argument(
+        "--cpus",
+        type=int,
+        default=4,
+        help="guest CPU count (default: 4)",
+    )
     return parser
 
 
@@ -104,6 +142,27 @@ def main(argv: list[str] | None = None) -> int:
                 pass
             print("on" if settings.gapps_enabled else "off")
             return 0
+    if args.command == "avd-plan":
+        package_dir = args.package_dir or args.avd_package_dir
+        if not package_dir:
+            raise SystemExit("avd-plan requires --avd-package-dir or positional package_dir")
+        if not package_dir.is_dir():
+            raise SystemExit(f"avd package directory does not exist: {package_dir}")
+        bridge = Bridge(MicAndroidRuntime(), SharedFiles(args.shared_dir))
+        try:
+            output = bridge.avd_plan(
+                package_dir=package_dir,
+                qemu=args.qemu,
+                data_dir=args.data_dir,
+                shared_dir=shared_dir,
+                memory_mb=args.memory_mb,
+                cpus=args.cpus,
+            )
+        except subprocess.CalledProcessError as error:
+            print(error.stderr or str(error), file=sys.stderr)
+            return 1
+        print(output)
+        return 0
     if args.command == "register":
         registry = DesktopRegistry(args.desktop_dir)
         path = registry.install(_desktop_app(args))
