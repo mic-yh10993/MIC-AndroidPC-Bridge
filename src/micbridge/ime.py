@@ -60,3 +60,9 @@ class ImeClient:
             connection.settimeout(self.timeout)
             connection.connect(self.socket_path)
             connection.sendall(message.encode())
+
+    def send_focus_changed(self, focused: bool) -> None:
+        self.send(focus_changed(focused))
+
+    def send_cursor_rect(self, x: int, y: int, width: int, height: int) -> None:
+        self.send(cursor_rect(x, y, width, height))

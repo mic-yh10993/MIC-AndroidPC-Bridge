@@ -3,7 +3,15 @@ import socket
 import threading
 import unittest
 
-from micbridge.ime import ImeClient, ImeMessage, PROTOCOL_VERSION, commit_text, cursor_rect, key_event
+from micbridge.ime import (
+    ImeClient,
+    ImeMessage,
+    PROTOCOL_VERSION,
+    commit_text,
+    cursor_rect,
+    focus_changed,
+    key_event,
+)
 
 
 class ImeProtocolTests(unittest.TestCase):
@@ -46,6 +54,65 @@ class ImeProtocolTests(unittest.TestCase):
             decoded = ImeMessage.decode(received[0])
             self.assertEqual(decoded.kind, "key_event")
             self.assertEqual(decoded.payload["modifiers"], ["CTRL"])
+        finally:
+            server.close()
+            import os
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+
+    def test_send_focus_changed(self):
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        path = "/tmp/mic-androidpc-bridge-ime-focus-test.sock"
+        try:
+            server.bind(path)
+            server.listen(1)
+            received = []
+
+            def receive():
+                connection, _ = server.accept()
+                with connection:
+                    received.append(connection.recv(4096))
+
+            thread = threading.Thread(target=receive)
+            thread.start()
+            ImeClient(path).send_focus_changed(True)
+            thread.join(timeout=2)
+            decoded = ImeMessage.decode(received[0])
+            self.assertEqual(decoded.kind, "focus_changed")
+            self.assertTrue(decoded.payload["focused"])
+        finally:
+            server.close()
+            import os
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+
+    def test_send_cursor_rect(self):
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        path = "/tmp/mic-androidpc-bridge-ime-cursor-test.sock"
+        try:
+            server.bind(path)
+            server.listen(1)
+            received = []
+
+            def receive():
+                connection, _ = server.accept()
+                with connection:
+                    received.append(connection.recv(4096))
+
+            thread = threading.Thread(target=receive)
+            thread.start()
+            ImeClient(path).send_cursor_rect(100, 200, 20, 30)
+            thread.join(timeout=2)
+            decoded = ImeMessage.decode(received[0])
+            self.assertEqual(decoded.kind, "cursor_rect")
+            self.assertEqual(decoded.payload["x"], 100)
+            self.assertEqual(decoded.payload["y"], 200)
+            self.assertEqual(decoded.payload["width"], 20)
+            self.assertEqual(decoded.payload["height"], 30)
         finally:
             server.close()
             import os
