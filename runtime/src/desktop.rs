@@ -269,43 +269,44 @@ impl SurfaceManager {
     }
 
     pub fn handle_event(&mut self, event: DesktopEvent) -> Result<SurfaceState, String> {
-        match &event {
+        match event {
             DesktopEvent::CreateSurface { id, .. } => {
-                if self.surfaces.contains_key(id) {
+                if self.surfaces.contains_key(&id) {
                     return Err(format!("surface {} already exists", id.0));
                 }
                 let surface = Surface::new(
-                    *id,
+                    id,
                     event.app_id().unwrap_or_default().to_string(),
                     event.title().unwrap_or_default().to_string(),
                     event.width().unwrap_or(0),
                     event.height().unwrap_or(0),
                 );
-                self.surfaces.insert(*id, surface);
+                self.surfaces.insert(id, surface);
                 Ok(SurfaceState::Created)
             }
-            _ => {
-                let id = event.surface_id().ok_or("event has no surface id")?;
+            DesktopEvent::CloseSurface { id, .. } => {
                 let surface = self
                     .surfaces
                     .get_mut(&id)
                     .ok_or_else(|| format!("surface {} not found", id.0))?;
                 let new_state = surface.transition(&event)?;
-                match &event {
-                    DesktopEvent::CloseSurface { .. } => {
-                        self.surfaces.remove(&id);
-                        if self.focused_id == Some(id) {
-                            self.focused_id = None;
-                        }
-                    }
-                    DesktopEvent::ConfigureSurface { .. } => {}
-                    DesktopEvent::CreateSurface { .. } => unreachable!(),
-                    DesktopEvent::ClipboardOffer { .. }
-                    | DesktopEvent::ClipboardData { .. }
-                    | DesktopEvent::DropFiles { .. } => {}
+                self.surfaces.remove(&id);
+                if self.focused_id == Some(id) {
+                    self.focused_id = None;
                 }
                 Ok(new_state)
             }
+            DesktopEvent::ConfigureSurface { id, .. } => {
+                let surface = self
+                    .surfaces
+                    .get_mut(&id)
+                    .ok_or_else(|| format!("surface {} not found", id.0))?;
+                let new_state = surface.transition(&event)?;
+                Ok(new_state)
+            }
+            DesktopEvent::ClipboardOffer { .. }
+            | DesktopEvent::ClipboardData { .. }
+            | DesktopEvent::DropFiles { .. } => Ok(SurfaceState::Created),
         }
     }
 

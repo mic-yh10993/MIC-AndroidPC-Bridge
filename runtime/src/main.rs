@@ -110,7 +110,10 @@ impl RuntimeState {
                 }
             }
             Request::Desktop { event } => {
-                let new_state = self.surface_manager.handle_event(event.clone());
+                if let Err(message) = event.validate() {
+                    return Response::Error { message };
+                }
+                let new_state = self.surface_manager.handle_event(event);
                 match new_state {
                     Ok(state) => Response::Ok {
                         message: format!("desktop event accepted: {:?}", state),
